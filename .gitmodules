@@ -1,0 +1,9 @@
+[submodule "uboot"]
+	path = uboot
+	url = https://github.com/57UU/u-boot.git
+	branch = rubens/bringup
+
+[submodule "linux"]
+	path = linux
+	url = https://github.com/57UU/linux-rubens.git
+	branch = port/rubens-clean
