@@ -1,9 +1,7 @@
 # rubens-distro
 
-小米 Redmi K50（代号 `rubens`，MT6895）Linux 发行工程：构建 U-Boot 启动镜像、带版本号的 `sysmod` 系统镜像（`cust` 分区）以及 Debian 13 (Trixie) arm64 根文件系统（`userdata` 分区）。
+小米 Redmi K50（代号 `rubens`，MT6895）Linux 发行工程：构建 启动镜像、系统镜像以及 Debian 13 (Trixie) arm64 根文件系统。
 
-- 内核源码：[57UU/linux-rubens](https://github.com/57UU/linux-rubens)（分支 `port/rubens-clean`，位于 `kernel/linux/`）
-- U-Boot 源码：[57UU/u-boot](https://github.com/57UU/u-boot)（分支 `rubens/bringup`，位于 `uboot/`）
 - 首次克隆后请先初始化子模块：`git submodule update --init`
 
 ```text
@@ -88,6 +86,49 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 ```
 
 更新器会校验目标分区为物理 `cust` 分区并暂存镜像，在系统关机时完成写入。
+
+## Status
+
+| Components | Status | Note |
+| --- | --- | --- |
+| CPU | Working | |
+| GPU | Working | |
+| UFS | Working | |
+| Display | Working | |
+| Backlight | Working | |
+| USB/USB-C | Working | PD 9V/3A |
+| Thermal | Partial | Battery only |
+| Touchscreen | Working | |
+| Buttons | Working | |
+| Battery | Partial | |
+| Flash LED | Untested | |
+| Speaker | Untested | |
+| Earpiece | Untested | |
+| Headphone | Untested | |
+| Haptics | Untested | |
+| Microphone | Broken | |
+| Bluetooth | Working | |
+| Wi-Fi | Working | |
+| Modem | Untested | |
+| GPS/GNSS | Untested | |
+| IR TX | Untested | |
+| Camera | Untested | |
+| Fingerprint | Untested | |
+| Video decode | Untested | |
+| Video encode | Untested | |
+| Sleep | Untested | |
+
+### Sensors
+
+| Sensor | Status |
+| --- | --- |
+| Accelerometer | Working |
+| Gyroscope | Working |
+| Magnetometer | Working |
+| Compass | Readable |
+| Ambient light | Readable |
+| Step counter | Partial |
+| Proximity | No IIO channel |
 
 ## 切换 Orbital 与 GNOME
 

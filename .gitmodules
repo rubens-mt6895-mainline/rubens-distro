@@ -1,6 +1,6 @@
 [submodule "uboot"]
 	path = uboot
-	url = https://github.com/57UU/u-boot.git
+	url = https://github.com/rubens-mt6895-mainline/u-boot.git
 	branch = rubens/bringup
 
 [submodule "linux"]
