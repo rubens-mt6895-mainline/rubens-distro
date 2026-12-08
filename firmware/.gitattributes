@@ -1,0 +1,3 @@
+st-touch/*.ftb binary
+st-touch/*.csv -text diff whitespace=cr-at-eol
+wireless-regdb/regulatory.db* binary

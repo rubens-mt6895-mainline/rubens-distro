@@ -11,6 +11,7 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 LOCAL = HERE / "local"
+PACKAGED = {"st-touch": "stock", "wireless-regdb": "debian"}
 SCRATCH = HERE.parent / "workspace/build"
 NVDATA = Path("/mnt/rubens-nvdata/APCFG/APRDEB")
 RUNTIME = Path("/run/rubens-nvdata")
@@ -92,28 +93,31 @@ def main():
     with TemporaryDirectory(prefix="rubens-firmware.", dir=SCRATCH) as tmp:
         sources = {}
         if args.extract_stock:
-            names = [origin for _, src, _, origin in inventory if src == "stock"]
+            names = [origin for _, src, _, origin in inventory if PACKAGED.get(src, src) == "stock"]
             sources["stock"] = stock_blobs(args.extract_stock, names, Path(tmp))
         if args.extract:
-            names = [origin for _, src, _, origin in inventory if src == "debian"]
+            names = [origin for _, src, _, origin in inventory if PACKAGED.get(src, src) == "debian"]
             sources["debian"] = debian_blobs(args.extract, names, args.raw, Path(tmp))
         for digest, source, name, origin in inventory:
+            input_path = (HERE / source if source in PACKAGED else LOCAL) / name
+            archive = PACKAGED.get(source, source)
             if args.stage:
-                data = (LOCAL / name).read_bytes()
-            elif source in sources:
-                data = sources[source][origin]
+                data = input_path.read_bytes()
+            elif archive in sources:
+                data = sources[archive][origin]
             else:
                 continue
             if hashlib.sha256(data).hexdigest() != digest:
                 raise ValueError(f"SHA-256 mismatch for {source} {origin} (installed as {name})")
-            payload[name] = data
+            payload[args.stage / name if args.stage else input_path] = data
     # Verify the entire selected set before replacing any previously good files.
     dest = args.stage or LOCAL
-    for name, data in payload.items():
-        install(dest / name, data)
+    for path, data in payload.items():
+        install(path, data)
     if args.stage:
+        install(dest / "LICENSE.wireless-regdb", (HERE / "wireless-regdb/LICENSE").read_bytes())
         stage_links(dest)
-    print(f"{len(payload)} verified files in {dest}")
+    print(f"{len(payload)} firmware files {'staged' if args.stage else 'imported'}")
 
 
 if __name__ == "__main__":

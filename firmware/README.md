@@ -1,10 +1,17 @@
-# Redmi K50 firmware
+# Redmi K50 固件
 
-The initrd and the cust sysmod contain the same 17 hash-checked files. Twelve come from Xiaomi's rubens HyperOS `OS2.0.10.0.ULNCNXM` vendor image and five from the sanitized K50 Debian filesystem. The four inventory columns give the SHA-256, source, Linux loader path below `/lib/firmware`, and original filename. Binaries under `local/` are gitignored. [Per-file inventory](inventory.tsv)
+| 目录 | 入库文件 | 来源与用途 |
+| --- | --- | --- |
+| `st-touch/` | `st_fts_L11a.ftb`、`stm_fts_production_limits.csv` | 小米 HyperOS `OS2.0.10.0.ULNCNXM` 的 `vendor_a/firmware/`。前者用于早期触摸固件更新检查，后者是产测阈值。未找到这两份文件的明确再分发许可。 |
+| `wireless-regdb/` | `regulatory.db`、`regulatory.db.p7s` | 取自 K50 Debian 参考镜像中的 wireless-regdb 上游数据库和配套签名。ISC 版权和许可声明见 [LICENSE](wireless-regdb/LICENSE)，随镜像一起打包。 |
 
-## Restore the build inputs
+构建时，`curate.py --stage` 按 [清单](inventory.tsv) 将这四个文件复制到 `/lib/firmware`。清单依次记录参考文件的 SHA-256、来源、安装路径（相对于 `/lib/firmware`）和原始文件名。
 
-From the repository root, import both sources for a fresh checkout:
+其余标为 `stock` 的条目从参考 ROM 导入本地缓存 `local/`，该目录不纳入 Git。
+
+## 从参考镜像导入
+
+如需重新提取清单中的文件，可在仓库根目录运行：
 
 ```sh
 python3 firmware/curate.py \
@@ -34,8 +41,7 @@ The stock logical partitions vendor_a, odm_a and vendor_dlkm_a occupy linear ext
 | Awinic haptics | The built-in `drivers/input/misc/aw8697.c` requests `aw8697_haptic.bin`. Both 3,622-byte files pass its big-endian 16-bit sum over bytes 2 onward and select SRAM base 0x0800. The old sum is 0xfdfe, the stock sum is 0xe010. Package the stock RAM waveform bank. This port implements RAM playback and explicitly skips RTP; `aw8697_rtp_1.bin` and the other RTP streams have no playback path here. |
 | ST touch | The Rubens DT selects the ST SPI controller and names `st_fts_L11a.ftb` (identical) and `stm_fts_production_limits.csv` (new). The driver's flash and production-test code loads the selected files. The CSV is test data. The DT also names optional `st_fts_L11a_thp.ftb`; the ROM's firmware directory lacks that file. |
 | GPU and speaker | Panthor requests `arm/mali/arch10.8/mali_csffw.bin` for the G610 and reloads its cached sections on reset. Map the stock flat `mali_csffw.bin` to that installed path. The separate `mali_csffw_reload.bin` has no request in Panthor. The TFA98xx driver matching `goodix,tfa9874` loads `tfa98xx.cnt`. Both installed payloads are byte-identical to the previous copies. |
-| SCP and VCP | Keep the existing 256-byte all-zero `remoteproc_scp` compatibility file. Stock's 32-byte file of the same name is also all zeros. Neither is an ELF SCP program. The built-in MediaTek tinysys driver uses the bootloader-preloaded SCP; there is no Rubens request for this filename. The generic modular mtk_scp driver validates ELF. The tree has no `mediatek/mt6895/vcp.img` request and disables `CONFIG_MTK_VCP_MBOX`. |
-| Debian fallback | Retain both Novatek `novatek_nt36672e_l16_fw0{1,2}.bin` files and the matched upstream regulatory database/signature pair from `/usr/lib/firmware`. These four files are absent from stock vendor firmware. Rubens deletes the inherited Novatek touch node. The regulatory files are installed as `regulatory.db` and `regulatory.db.p7s`. |
+| SCP and VCP | The built-in MediaTek tinysys driver uses the bootloader-preloaded SCP; there is no Rubens request for this filename. The generic modular mtk_scp driver validates ELF. The tree has no `mediatek/mt6895/vcp.img` request and disables `CONFIG_MTK_VCP_MBOX`. |
 
 ## Factory calibration across switch_root
 
