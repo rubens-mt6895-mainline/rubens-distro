@@ -13,7 +13,7 @@ Cross builds need working AArch64 binfmt registration and qemu-user (or qemu-use
 
 `RUBENS_BASE` defaults to `$SCRATCH/base`. Default `SCRATCH` and `OUT_DIR` are `workspace/build` and `build`. Set `TAG` to select the filename suffix. `--tmp` stages a flavor under /tmp and removes it after success. Use `--no-tmp` when /tmp has insufficient space or is mounted noexec. The completed trees then reside at `$SCRATCH/rootfs/debian-trixie-{server,gnome}`. Logs go to `$SCRATCH/logs` in either mode. Allow space for the extracted desktop, APT cache, raw F2FS image and final sparse output. Failed builds report their staging path.
 
-The builder mounts proc, read-only sysfs, a private /run, and a small /dev with terminal and entropy devices within a private mount namespace. APT service startup is suppressed during assembly. At deployment each installation generates its own machine ID and SSH host keys. The lab account defaults to `u57u / 1234`, with passwordless sudo. Override `RUBENS_USER` and `RUBENS_PASS` for a different account. The SSH helper uses the same overrides.
+The builder mounts proc, read-only sysfs, a private /run, and a small /dev with terminal and entropy devices within a private mount namespace. APT service startup is suppressed during assembly. At deployment each installation generates its own machine ID and SSH host keys. The lab account defaults to `rubens / 1234`, with passwordless sudo. Override `RUBENS_USER` and `RUBENS_PASS` for a different account. The SSH helper uses the same overrides.
 
 ## Network and hardware
 

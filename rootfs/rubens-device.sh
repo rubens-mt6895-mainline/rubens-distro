@@ -8,7 +8,7 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     fi
 fi
 DISTRO=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-RUBENS_USER=${RUBENS_USER:-u57u}
+RUBENS_USER=${RUBENS_USER:-rubens}
 RUBENS_PASS=${RUBENS_PASS:-1234}
 RUBENS_GROUPS=${RUBENS_GROUPS:-video,audio,render,input}
 RUBENS_AUDIO_PKGS=${RUBENS_AUDIO_PKGS:-"alsa-utils alsa-ucm-conf rtkit"}
