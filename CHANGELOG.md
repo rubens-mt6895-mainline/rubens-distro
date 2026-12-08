@@ -2,20 +2,22 @@
 
 ## Unreleased
 
-- Include Orbital server mode in both rootfs flavors. GNOME users can set it as the default systemd target or switch to it live. Default Orbital scaling is 3×.
-
-- Use CDC NCM for USB Ethernet and keep the SSH address reachable after switching to userdata. The sysmod networkd rule serves 172.16.42.2 to the attached host.
-
-- Enlarge the Orbital server dashboard on the K50 and release the serial gadget at boot so USB networking can bind the controller.
-
-- Build Debian 13 GNOME and Orbital server userdata as sparse F2FS images. Both flavors use the same sysmod and USB SSH address.
-
-- Boot Linux from cust by default. Load the initrd, firmware and device services from the versioned sysmod image.
-- Reuse per-handset Wi-Fi calibration directly from read-only nvdata. Package matched HyperOS wireless firmware, the K50 haptic waveform bank and ST touch test limits. Grow the userdata filesystem at startup.
-- Include K50 speaker, headphone and microphone routes. The built-in L11A panel driver supplies brightness control.
+- 修复 `sudo reboot bootloader` 只能普通重启的问题。Rubens 设备树现按原厂约定设置重启标志，已在 Redmi K50 真机上确认可进入原厂 LK fastboot。
+- U-Boot 更新了稀疏镜像写入流程。MTU3 在断开 USB 前等待发送队列排空，UFS 在读取查询结果后对整个描述符数据段执行缓存失效操作。
+- 将 zram 和 LZ4 压缩编入内核。`rubens-zram.service` 在启动时按内存容量的 50% 配置交换空间，真机已启用约 3.6 GiB。
+- 修复 bootlog 延迟任务调用已释放的内核初始化代码导致的崩溃，并修正 earlylog 保留内存的映射与释放时机。
+- 关机时延迟卸载只读的内核模块目录，解决 udev 仍映射模块索引时出现的 `target is busy` 错误。
+- 合并 Cortex-A78 核心的性能监控中断分组，修正 Wi-Fi 接口更新 MAC 地址的方式，并显式设置传感器就绪工作队列的 CPU 策略。Rubens 的传感器时间同步报文按原厂协议发送 16 字节。
+- 两种根文件系统均提供 Orbital 服务器模式。GNOME 用户可以将它设为默认启动目标，也可以在运行时切换；Orbital 默认使用 3 倍缩放。
+- USB 以太网改用 CDC NCM。切换到 userdata 根文件系统后，手机仍可通过原 SSH 地址访问。sysmod 中的 networkd 规则为 USB 主机分配 `172.16.42.2`。
+- 放大 K50 上的 Orbital 服务器面板。启动时释放 USB 串口设备，使 USB 网络可以绑定控制器。
+- Debian 13 GNOME 版和 Orbital 服务器版的 userdata 均构建为稀疏 F2FS 镜像，共用同一份 sysmod 和 USB SSH 地址。
+- 默认从 cust 启动 Linux，从带版本号的 sysmod 镜像加载 initrd、固件和设备服务。
+- 从只读挂载的 nvdata 直接读取每台手机的 Wi-Fi 校准数据。镜像包含配套的 HyperOS 无线固件、K50 振动波形库和 ST 触摸屏测试阈值。启动时自动扩展 userdata 文件系统。
+- 新增 K50 的扬声器、耳机和麦克风音频路由。内置 L11A 面板驱动提供亮度控制。
 
 ## 0.1
 
-- Add the Redmi K50 MT6895 U-Boot target, LK framebuffer console, UFS/SCSI commands, EFI and USB fastboot.
-- Allow MediaTek UFS to use firmware-initialized clocks and an optional M-PHY. Bound fastboot requests by the MTU3 descriptor limit.
-- Add an out-of-tree build entry point, extlinux template and MTK Option B image packaging.
+- 新增 Redmi K50 MT6895 的 U-Boot 构建目标，支持 LK 帧缓冲控制台、UFS/SCSI 命令、EFI 和 USB fastboot。
+- MediaTek UFS 支持使用固件已初始化的时钟，M-PHY 为可选项。fastboot 请求大小遵循 MTU3 的描述符上限。
+- 新增源码树外构建入口、extlinux 配置模板和联发科 Option B 启动镜像打包支持。

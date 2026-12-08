@@ -18,7 +18,7 @@ case "$action" in
              echo 0 > "$backlight/brightness"
          fi ;;
     on) if [ "$current" -eq 0 ]; then
-            level=$(cat "$saved" 2>/dev/null || cat "$backlight/max_brightness")
+            level=$(cat "$saved" 2>/dev/null || echo $(($(cat "$backlight/max_brightness") / 2)))
             echo "$level" > "$backlight/brightness"
         fi ;;
     *) echo 'Usage: rubens-screen on|off|toggle|status' >&2; exit 2 ;;

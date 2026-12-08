@@ -1,1 +1,1 @@
-ACTION=="add", SUBSYSTEM=="backlight", KERNEL=="l11a", TAG+="systemd"
+ACTION=="add", SUBSYSTEM=="backlight", KERNEL=="l11a", TAG+="systemd", ATTR{brightness}="2048"
