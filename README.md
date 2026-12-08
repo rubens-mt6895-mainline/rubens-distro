@@ -8,7 +8,7 @@
 
 ```text
 boot/       U-Boot 打包脚本（k50-pack-boot.py）、bootargs、extlinux.conf 与 initrd 源码
-firmware/   设备固件整理脚本（curate.py）、清单（inventory.tsv）与导入说明
+firmware/   设备入库的触摸固件、无线监管数据库、打包清单与整理脚本
 rootfs/     Debian 13 (GNOME / Orbital Server) 根文件系统构建与打包脚本
 src/        自研源码（rubens-powerkey）
 kernel/     sysmod 镜像打包（build-kernel-img.py）、验证脚本与内核子模块（kernel/linux/）
@@ -19,15 +19,25 @@ docs/       相关文档（主机环境与 rootfs 配置说明）
 
 ## 分区与镜像格式
 
-| GPT 分区 | Linux 设备节点 | 产物与格式 |
+| fastboot 分区名 | Linux 设备节点 | 产物与格式 |
 | --- | --- | --- |
-| `boot_a` | `/dev/sdc43` | `build/boot.img`，Android v4 启动镜像格式封装的 U-Boot |
+| `boot`（当前活动槽） | A 槽：`/dev/sdc43`；B 槽：`/dev/sdc72` | `build/boot.img`，Android v4 启动镜像格式封装的 U-Boot |
 | `cust` | `/dev/sdc83` | `build/kernel-<version>.img`，ext4（卷标 `rubens_sysmod`，容量 2 GiB） |
 | `userdata` | `/dev/sdc86` | `build/debian-trixie-rubens-<flavor>-<TAG>.simg`，F2FS 稀疏镜像（卷标 `rootfs`） |
 
+### 依赖的原厂分区
+
+系统运行时会**只读**依赖以下原厂分区（需保留原厂数据，不可格式化或删除）：
+
+| 原厂分区 | 用途 |
+| --- | --- |
+| `super`（`vendor_a` / `vendor_b`） | 开机由 `rubens-vendor-firmware.service` 通过 `dm-linear` 只读挂载到 `/run/rubens-vendor`，提供 Wi-Fi / 蓝牙 / 连接子系统、GPU、振动、功放等原厂固件（[固件说明](firmware/README.md)） |
+| `nvdata`（`/dev/sdc13`） | initrd 以 `ro,noload` 挂载到 `/mnt/rubens-nvdata`，提供出厂 Wi-Fi 校准与蓝牙 MAC 地址 |
+
+
 > [!WARNING]
-> **只有 U-Boot fastboot 或手机上的 Linux 可以写入 `cust`。严禁使用联发科原厂 LK fastboot 刷写 `cust`。**
-> 刷写 `userdata` 会清除该分区的全部数据。请提前备份原始 `boot` 镜像及出厂校准/基带分区（`persist`、`nvram`、`nvdata`、`modem`、`expdb`）。
+> **只有 U-Boot fastboot 或手机上的 Linux 可以写入 `cust`。**
+> 刷写 `userdata` 会清除该分区的全部数据。请提前备份出厂校准/基带分区以防万一（`persist`、`nvram`、`nvdata`、`modem`、`expdb`）。
 
 <a id="flashing"></a>
 
@@ -40,21 +50,16 @@ docs/       相关文档（主机环境与 rootfs 配置说明）
 进入**原厂 LK fastboot**，确认机型为 `rubens` 与当前活动槽位（`fastboot flash boot` 省略槽位后缀时会写入当前活动槽位）：
 
 ```sh
-fastboot getvar product
-fastboot getvar current-slot
 fastboot flash boot build/boot.img
-fastboot -S 64M flash userdata build/debian-trixie-rubens-server-local.simg
+fastboot flash userdata build/debian-trixie-rubens-server-local.simg
 fastboot reboot
 ```
 
 ### Step 2：通过 U-Boot fastboot 刷入 `cust`
 
 在手机的 U-Boot 菜单中（音量键选择、电源键确认）选择 **Enter USB fastboot**。
-**务必先确认 `version-bootloader` 显示 `U-Boot` 且 `cust` 容量为 `0x80000000`（2 GiB）**，再执行刷写：
 
 ```sh
-fastboot getvar version-bootloader
-fastboot getvar partition-size:cust
 fastboot flash cust build/kernel-0.1+.img
 fastboot reboot
 ```
@@ -66,11 +71,6 @@ fastboot reboot
 - USB 以太网使用 CDC NCM（`1d6b:0104`），手机端地址为 `172.16.42.1`，主机端分配 `172.16.42.2`。
 - 默认用户名为 `u57u`，密码为 `1234`。
 
-可在主机上运行以下命令写入 SSH 公钥：
-
-```sh
-scripts/rubens-ssh-init.sh u57u@172.16.42.1 ~/.ssh/id_ed25519.pub
-```
 
 ## 系统更新（Update）
 
@@ -79,7 +79,7 @@ scripts/rubens-ssh-init.sh u57u@172.16.42.1 ~/.ssh/id_ed25519.pub
 ```sh
 # 在线检查并下载最新 GitHub Release（加 -p 通过 https://gh-proxy.com/ 代理下载）
 sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py
-sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -p
+# sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -p
 
 # 使用本地镜像或归档离线升级（支持 .img 与 .tar.xz）
 sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
@@ -123,7 +123,7 @@ sudo /mnt/sysmod/glue/scripts/safe-reboot                  # sync 后通过 syst
 ### 前置准备
 
 - **内核产物**：在 `workspace/build/linux-mt6895/` 准备好已编译的 `Image`、设备树（DTB）与内核模块。
-- **固件与基础系统**：首次检出仓库后需导入固件，并准备 Debian 13 arm64 基础 rootfs（`RUBENS_BASE`）。详见 [固件来源与导入方法](firmware/README.md) · [基础启动镜像](boot/base/README.md)。
+- **固件与基础系统**：所需的四个本地固件输入已随仓库提供。另需准备 Debian 13 arm64 基础 rootfs（`RUBENS_BASE`）。详见 [固件来源与目录说明](firmware/README.md) · [基础启动镜像](boot/base/README.md)。
 - **主机依赖**：AArch64 工具链（交叉或原生）、`e2fsprogs`、`kmod`、`make`、`cpio`、`gzip`、`python3`、`tar`、`xz`；在非 arm64 主机上构建 rootfs 还需要 `binfmt_misc` 支持（`chroot` 与 F2FS 打包步骤会调用 `sudo`）。更多细节见 [主机环境与 Rootfs 配置](docs/ROOTFS.md)。
 
 ### 构建命令
@@ -131,15 +131,11 @@ sudo /mnt/sysmod/glue/scripts/safe-reboot                  # sync 后通过 syst
 在仓库根目录执行：
 
 ```sh
-# 1. 导入设备固件（按实际本地路径调整）
-python3 firmware/curate.py --extract-stock workspace/build/stock-os2/vendor_firmware \
-  --extract /mnt/Data/Tools/Device/k50/systems/sanitized
-
-# 2. 设置基础 rootfs 路径与镜像标签
+# 1. 设置基础 rootfs 路径与镜像标签
 export RUBENS_BASE=/home/u57u/Projects/sirius-distro/workspace/build/base
 export TAG=local
 
-# 3. 按需构建各目标
+# 2. 按需构建各目标
 ./build.sh initrd         # initramfs -> workspace/build/initrd.cpio.gz
 ./build.sh boot           # U-Boot    -> build/boot.img
 ./build.sh kernel         # sysmod    -> build/kernel-<version>.img 与 .tar.xz（别名 sysmod）

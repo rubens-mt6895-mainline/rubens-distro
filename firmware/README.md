@@ -1,52 +1,45 @@
 # Redmi K50 固件
 
-| 目录 | 入库文件 | 来源与用途 |
+构建 initrd / `cust` 时，[curate.py](curate.py) 打包仓库内 4 个文件，并为其余 10 个文件创建指向原厂 `vendor` 分区的符号链接（见 [inventory.tsv](inventory.tsv)）。正常构建直接运行 `./build.sh initrd` 和 `./build.sh kernel`。
+
+## 随镜像打包
+
+| 文件 | 用途 | 来源 |
 | --- | --- | --- |
-| `st-touch/` | `st_fts_L11a.ftb`、`stm_fts_production_limits.csv` | 小米 HyperOS `OS2.0.10.0.ULNCNXM` 的 `vendor_a/firmware/`。前者用于早期触摸固件更新检查，后者是产测阈值。未找到这两份文件的明确再分发许可。 |
-| `wireless-regdb/` | `regulatory.db`、`regulatory.db.p7s` | 取自 K50 Debian 参考镜像中的 wireless-regdb 上游数据库和配套签名。ISC 版权和许可声明见 [LICENSE](wireless-regdb/LICENSE)，随镜像一起打包。 |
+| `st-touch/st_fts_L11a.ftb` | ST 触摸控制器固件（早期启动比对） | HyperOS `OS2.0.10.0.ULNCNXM` `vendor_a` |
+| `st-touch/stm_fts_production_limits.csv` | ST 触摸屏产测阈值 | 同上 |
+| `wireless-regdb/regulatory.db` | 无线监管数据库 | K50 Debian 参考镜像 `wireless-regdb` |
+| `wireless-regdb/regulatory.db.p7s` | 数据库签名（需与 `regulatory.db` 成对更新） | 同上 |
 
-构建时，`curate.py --stage` 按 [清单](inventory.tsv) 将这四个文件复制到 `/lib/firmware`。清单依次记录参考文件的 SHA-256、来源、安装路径（相对于 `/lib/firmware`）和原始文件名。
+## 运行时从原厂 `vendor` 挂载
 
-其余标为 `stock` 的条目从参考 ROM 导入本地缓存 `local/`，该目录不纳入 Git。
-
-## 从参考镜像导入
-
-如需重新提取清单中的文件，可在仓库根目录运行：
-
-```sh
-python3 firmware/curate.py \
-  --extract-stock workspace/build/stock-os2/vendor_firmware \
-  --extract /mnt/Data/Tools/Device/k50/systems/sanitized
-```
-
-Each option also works independently to refresh its subset. An existing complete cache needs neither extraction step to rebuild. The sanitized input is `k50-debian13-sanitized-sparse.img`, SHA-256 `f1e23a53d68118fa2d76c60b1f38f85a5c47cc62f6a8d9dd91ee96ac138d9fd2`. The extractor uses `simg2img` and read-only `debugfs`. Add `--raw /path/to/debian.raw` to reuse a previous conversion.
-
-Alternatively read stock files directly from the official ROM directory:
+- 包含联发科 Wi-Fi / 蓝牙 / 连接子系统（7 份）、Mali GPU、AW8697 振动波形、TFA9874 功放参数共 10 项。
+- 开机由 `rubens-vendor-firmware.service`（[挂载脚本](../glue/scripts/rubens-vendor-firmware)）读取当前槽位（引导参数或 UFS 启动区 `1`/`2`），通过 `dm-linear` 将 `super` 中的 `vendor_a`/`vendor_b` 只读挂载到 `/run/rubens-vendor`（需内核支持 dm 与 EROFS LZ4）。
+- 检测到待处理 Android OTA 快照或挂载失败时直接报错并保留原槽位。
 
 ```sh
-python3 firmware/curate.py --extract-stock \
-  /mnt/Data/Tools/Device/k50/rubens_images_OS2.0.10.0.ULNCNXM_14.0/images
+findmnt --mountpoint /run/rubens-vendor
+sudo journalctl -b -u rubens-vendor-firmware.service
 ```
 
-This route expands sparse `super.img`, extracts only `vendor_a` with `lpunpack -p vendor_a`, and reads the allowlisted `/firmware/<name>` files with `dump.erofs --cat`. It runs unprivileged, uses temporary space under `workspace/build` (allow 12 GiB for stock alone, 18 GiB when also converting Debian), and needs erofs-utils with `--cat` support. The staged-directory route only needs Python for the stock part. [dump.erofs manual](https://manpages.debian.org/trixie/erofs-utils/dump.erofs.1.en.html)
+<a id="factory-calibration-across-switch_root"></a>
 
-The stock logical partitions vendor_a, odm_a and vendor_dlkm_a occupy linear extents in super. Vendor uses EROFS with LZ4 zero padding. This kernel disables `CONFIG_EROFS_FS`. Its linear target is compiled into the device-mapper module (`dm-linear.o` in `dm-mod`, `CONFIG_BLK_DEV_DM=m`); the prepared tree has no built dm-mod.ko. Consequently vendor files are extracted on the build host. The physical SCP, VCP, audio DSP and MD1 images have MediaTek partition headers (magic bytes `88 16 88 58`); they stay in their factory partitions. No raw partition is exposed as a Linux firmware file.
+## 手机校准数据（`nvdata`）
 
-## Driver inspection and selection
+- initrd 将 `nvdata_part`（默认 `/dev/sdc13`）以 `ro,noload,nodev,nosuid,noexec` 挂载到 `/mnt/rubens-nvdata`，并在 `switch_root` 后保留（[init_functions.sh](../boot/initrd/initramfs/init_functions.sh)）。
+- Wi-Fi 通过符号链接读取 `APCFG/APRDEB/WIFI`（及可选 `WIFI_CUSTOM`）；蓝牙将 `BT_Addr` 前 6 字节倒序写入 `/run/rubens-nvdata/BT_Addr`（目录 `0700`，文件 `0600`）。
+- 出厂文件缺失时，可将**同机**备份放至 userdata 的 `/etc/rubens/nvdata/`（沿用同名）；出厂文件有效时优先使用。
 
-| Consumer | Decision for this kernel |
-| --- | --- |
-| MT6895 WLAN | The inherited Rubens Wi-Fi DT selects flavor `b_t`. Gen4m's `soc7_0_ConstructFirmwarePrio` and MCU ROM EMI loader construct the two `1b_t_1` filenames. Import the matched stock pair. The RAM code grows from 1,203,212 to 1,203,340 bytes; both common trailers have chip 0x12, ECO 0, six regions with identical load addresses/feature flags, format 2, flag 1 and a valid CRC32. The build timestamp changes from 2024-01-09 to 2025-01-17. Both 479,640-byte WMMCU files have an ALPS ROM EMI header, matching HW/SW versions and load address 0xf0380000. These are format checks; radio bring-up still needs a handset test. |
-| Connectivity and Bluetooth | `BT_FW.cfg`, `conninfra.cfg`, `wifi.cfg`, `soc7_0_ram_bt_1b_t_1_hdr.bin` and `soc7_0_ram_mcu_1b_t_1_hdr.bin` are identical to their former Debian/ramdisk copies. Use the stock files. Runtime calibration and address provisioning are described below. |
-| Awinic haptics | The built-in `drivers/input/misc/aw8697.c` requests `aw8697_haptic.bin`. Both 3,622-byte files pass its big-endian 16-bit sum over bytes 2 onward and select SRAM base 0x0800. The old sum is 0xfdfe, the stock sum is 0xe010. Package the stock RAM waveform bank. This port implements RAM playback and explicitly skips RTP; `aw8697_rtp_1.bin` and the other RTP streams have no playback path here. |
-| ST touch | The Rubens DT selects the ST SPI controller and names `st_fts_L11a.ftb` (identical) and `stm_fts_production_limits.csv` (new). The driver's flash and production-test code loads the selected files. The CSV is test data. The DT also names optional `st_fts_L11a_thp.ftb`; the ROM's firmware directory lacks that file. |
-| GPU and speaker | Panthor requests `arm/mali/arch10.8/mali_csffw.bin` for the G610 and reloads its cached sections on reset. Map the stock flat `mali_csffw.bin` to that installed path. The separate `mali_csffw_reload.bin` has no request in Panthor. The TFA98xx driver matching `goodix,tfa9874` loads `tfa98xx.cnt`. Both installed payloads are byte-identical to the previous copies. |
-| SCP and VCP | The built-in MediaTek tinysys driver uses the bootloader-preloaded SCP; there is no Rubens request for this filename. The generic modular mtk_scp driver validates ELF. The tree has no `mediatek/mt6895/vcp.img` request and disables `CONFIG_MTK_VCP_MBOX`. |
+## 重新提取入库文件
 
-## Factory calibration across switch_root
+仅需恢复仓库内 4 个固件文件时，在仓库根目录运行：
 
-The initrd mounts `nvdata_part` (default `/dev/sdc13`) at `/mnt/rubens-nvdata` with `ro,noload,nodev,nosuid,noexec`. After mounting userdata, it moves the same mount under `/newroot/mnt/rubens-nvdata`. Both early and final firmware trees link `mediatek/mt6895/WIFI` and `WIFI_CUSTOM` directly to `/mnt/rubens-nvdata/APCFG/APRDEB/` under their respective filenames. The mount retains the factory filesystem permissions. Gen4m requests `mediatek/mt6895/WIFI` using the kernel firmware loader, which opens files read-only under kernel credentials in init's filesystem namespace. NetworkManager manages the interface and needs no access to nvdata. The driver retries missing NVRAM; the additional custom file is optional.
+```sh
+# 从线刷包（或已解出的 vendor/firmware/ 目录）提取 ST 触摸文件
+python3 firmware/curate.py --extract-stock <线刷包或 vendor/firmware/ 目录>
 
-For Bluetooth the initrd reverses the first six factory bytes into a mode-0600 `/run/rubens-nvdata/BT_Addr` in a mode-0700 directory. The firmware link points there before and after the /run mount moves. A short or missing input yields no address file.
+# 从参考镜像目录（或加 --raw 指定已转换的 .raw）提取监管数据库
+python3 firmware/curate.py --extract <参考镜像目录> [--raw <debian.raw>]
+```
 
-Boot continues when nvdata is unavailable. An owner may provision **this handset's** backups on userdata at `/etc/rubens/nvdata/{WIFI,WIFI_CUSTOM,BT_Addr}`. Only absent Wi-Fi entries receive fallback links under the firmware loader's standard `updates/` search path; a valid factory entry always takes precedence. A backup BT address uses the same six-byte conversion if the factory address is unavailable. Without an explicit backup a missing optional file stays unavailable, and missing primary WIFI calibration can leave wireless offline. No donor calibration is imported or packed.
+- `--extract-stock` 传入线刷包目录时需展开 `super.img`，`workspace/build/` 所在磁盘需预留约 12 GiB（同时提取两项约 18 GiB）；直接传入 `vendor/firmware/` 目录可跳过展开。
