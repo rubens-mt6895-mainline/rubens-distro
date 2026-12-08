@@ -11,6 +11,12 @@ case $flavor in
 esac
 apt-get update
 apt-get install -y --no-install-recommends "${packages[@]}"
+# alsa-utils 1.2.14-1 repeats alsa_restore_go after the HDA branch.
+alsa_rule=/usr/lib/udev/rules.d/90-alsa-restore.rules
+if [[ -f $alsa_rule ]] && grep -qx 'GOTO="alsa_restore_std"' "$alsa_rule" &&
+    ! grep -qx 'LABEL="alsa_restore_std"' "$alsa_rule"; then
+    sed -i '/^LABEL="alsa_hda_analog"$/,$ s/^LABEL="alsa_restore_go"$/LABEL="alsa_restore_std"/' "$alsa_rule"
+fi
 if ! id "$RUBENS_USER" >/dev/null 2>&1; then
     useradd -m -u 1000 -U -s /bin/bash "$RUBENS_USER"
 fi

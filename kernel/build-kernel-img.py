@@ -138,6 +138,10 @@ def stage_modules(stage, kernel):
                    "CONFIG_MTK_COMBO_USERSPACE_INIT=y"):
         if option not in config:
             raise ValueError(f"stock vendor mount requires {option} in the prepared kernel")
+    for protocol in ("rfcomm", "bnep"):
+        module = kernel / f"net/bluetooth/{protocol}/{protocol}.ko"
+        if f"CONFIG_BT_{protocol.upper()}=y" not in config and not module.is_file():
+            raise ValueError(f"build Bluetooth {protocol} support before packaging")
     for module in ("drivers/gpu/drm/panthor/panthor.ko", "drivers/input/misc/aw8697.ko",
                    "sound/soc/codecs/tfa98xx/snd-soc-tfa98xx.ko",
                    "sound/soc/mediatek/mt6895/mt6895-mt6368.ko"):
