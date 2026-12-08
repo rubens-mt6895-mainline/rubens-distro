@@ -66,23 +66,17 @@ fastboot reboot
 
 ### Step 3：启动与连接
 
-在 U-Boot 菜单选择 **Boot Linux from cust**（或等待倒计时自动启动）。initrd 会以只读方式挂载 `cust`，并在首次启动时自动扩展 `userdata` 文件系统。
+在 U-Boot 菜单选择 **Boot Linux from cust**（或等待倒计时自动启动）。
 
-安装配套的 `boot.img` 和 sysmod 后，在手机 Linux 中运行
-`sudo /mnt/sysmod/glue/scripts/rubens-uboot-fastboot`，即可请求一次 U-Boot fastboot。
-脚本向 `cust` 的 `/boot/enter-fastboot` 写入 `1` 并重启。U-Boot 将 `1` 写回为 `0`
-后，5 秒菜单默认选中 **Enter USB fastboot**。此时在电脑上执行 `fastboot reboot` 会正常启动
-Linux，systemd 随后删除标志文件。文件不存在或值为 `0` 时也正常启动 Linux。
-`sudo reboot bootloader` 仍进入原厂 LK fastboot。标准 `cust` 保留 ext4 元数据校验和；
-U-Boot 读取并校验用于定位标志的元数据，只在原文件内将字符 `1` 改为 `0`。
-
-- USB 以太网使用 CDC NCM（`1d6b:0104`），手机端地址为 `172.16.42.1`，主机端分配 `172.16.42.2`。
-- 默认用户名为 `rubens`，密码为 `1234`。
+- 运行 `sudo /mnt/sysmod/glue/scripts/rubens-uboot-fastboot`，重启后进入uboot fastboot
+- `sudo reboot bootloader` 则进入原厂 LK fastboot。
+- USB 以太网使用 CDC NCM，手机端 `172.16.42.1`，主机端 `172.16.42.2`。
+- 默认用户名 `rubens`，密码 `1234`。
 
 
 ## 系统更新（Update）
 
-设备驱动、固件与耦合服务均打包在 `cust`（`sysmod`）中，与 `userdata` 解耦。日常升级内核或设备服务无需重刷根文件系统，直接在手机的 Linux 系统中执行：
+设备驱动、固件与耦合服务均打包在 `cust`（`sysmod`）中，日常升级内核或设备服务无需重刷根文件系统，直接在手机的 Linux 系统中执行：
 
 ```sh
 # 在线检查并下载最新 GitHub Release（加 -p 通过 https://gh-proxy.com/ 代理下载）
