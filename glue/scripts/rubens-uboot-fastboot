@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+store=/mnt/sysmod
+marker=$store/boot/enter-fastboot
+case "$#:${1:-}" in
+    0:) action=request ;;
+    1:--clear) action=clear ;;
+    *) echo "Usage: $0 [--clear]" >&2; exit 2 ;;
+esac
+
+# The initrd mounts cust before starting systemd. Never put a marker on
+# userdata if the mount is absent or another device is mounted in its place.
+exec 9>/run/rubens-uboot-fastboot.lock
+flock -x 9
+# sysinit may run before udev creates /dev/disk/by-partlabel.
+devnum=$(findmnt -nro MAJ:MIN --mountpoint "$store")
+grep -Fxq 'PARTNAME=cust' "/sys/dev/block/$devnum/uevent" ||
+    { echo "Expected cust at $store" >&2; exit 1; }
+if [ "$action" = clear ] && [ ! -e "$marker" ]; then exit 0; fi
+if [ "$action" = request ] && [ -f /run/initramfs/kernel.img ]; then
+    echo "A staged sysmod update will replace cust at shutdown. Boot it first." >&2
+    exit 1
+fi
+
+restore_ro() {
+    for delay in 0 1 1; do
+        sleep "$delay"
+        if mount -o remount,ro "$store"; then return 0; fi
+    done
+    return 1
+}
+case ",$(findmnt -nro VFS-OPTIONS --mountpoint "$store")," in
+    *,ro,*) remount=yes ;;
+    *) remount=no ;;
+esac
+if [ "$remount" = yes ]; then
+    mount -o remount,rw "$store"
+    trap restore_ro EXIT
+    trap 'exit 1' HUP INT TERM
+fi
+if [ "$action" = clear ]; then
+    rm -f -- "$marker"
+else
+    printf '1' > "$marker"
+fi
+sync -f "$store"
+if [ "$remount" = yes ]; then
+    restore_ro
+    trap - EXIT HUP INT TERM
+fi
+if [ "$action" = request ]; then systemctl reboot; fi

@@ -1,0 +1,11 @@
+[Unit]
+Description=Clear the U-Boot fastboot request after Linux boots
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=/mnt/sysmod/boot/enter-fastboot
+
+[Service]
+Type=oneshot
+ExecStart=/mnt/sysmod/glue/scripts/rubens-uboot-fastboot --clear
