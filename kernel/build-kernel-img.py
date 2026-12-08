@@ -134,8 +134,15 @@ def stage_boot(stage, kernel, initrd, version):
 
 def stage_modules(stage, kernel):
     config = (kernel / ".config").read_text().splitlines()
-    if "CONFIG_MODULES=y" not in config:
-        return
+    for option in ("CONFIG_EROFS_FS=y", "CONFIG_EROFS_FS_ZIP=y", "CONFIG_BLK_DEV_DM=y",
+                   "CONFIG_MTK_COMBO_USERSPACE_INIT=y"):
+        if option not in config:
+            raise ValueError(f"stock vendor mount requires {option} in the prepared kernel")
+    for module in ("drivers/gpu/drm/panthor/panthor.ko", "drivers/input/misc/aw8697.ko",
+                   "sound/soc/codecs/tfa98xx/snd-soc-tfa98xx.ko",
+                   "sound/soc/mediatek/mt6895/mt6895-mt6368.ko"):
+        if not (kernel / module).is_file():
+            raise ValueError(f"build the matching Rubens modules before packaging: missing {module}")
     release = (kernel / "include/config/kernel.release").read_text().strip()
     dest = stage / "lib/modules" / release
     dest.mkdir(parents=True)

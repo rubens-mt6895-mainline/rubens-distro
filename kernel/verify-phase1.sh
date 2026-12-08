@@ -81,16 +81,24 @@ for path in init expand-part bin/busybox sbin/resize2fs sbin/resize.f2fs lib/ld-
     test -x "$work/initrd/$path"
 done
 cmp "$work/initrd/etc/rubens-bootargs" boot/bootargs
-while read -r hash source name origin; do
-    printf '%s  %s\n' "$hash" "$work/initrd/lib/firmware/$name" | sha256sum -c --status
-    extcat "lib/firmware/$name" | sha256sum | grep -q "^$hash "
-done < firmware/inventory.tsv
 check_firmware_link() {
     local name=$1 target=$2
     test "$(readlink "$work/initrd/lib/firmware/$name")" = "$target"
+    if (( ${#target} > 59 )); then
+        [[ $(extcat "lib/firmware/$name") == "$target" ]]
+        return
+    fi
     debugfs -R "stat /lib/firmware/$name" "$image" 2>/dev/null |
         grep -F "Fast link dest: \"$target\""
 }
+while read -r hash source name origin; do
+    if [[ $source == vendor ]]; then
+        check_firmware_link "$name" "/run/rubens-vendor/firmware/$origin"
+        continue
+    fi
+    printf '%s  %s\n' "$hash" "$work/initrd/lib/firmware/$name" | sha256sum -c --status
+    extcat "lib/firmware/$name" | sha256sum | grep -q "^$hash "
+done < firmware/inventory.tsv
 for name in WIFI WIFI_CUSTOM; do
     check_firmware_link "mediatek/mt6895/$name" "/mnt/rubens-nvdata/APCFG/APRDEB/$name"
 done

@@ -11,6 +11,7 @@ mount -t tmpfs -o mode=755 tmpfs /run
 # setup_arch() logs the incoming FDT command line, then replaces it with
 # the embedded DT's /chosen. Recover the loader's initrd options on this tree.
 incoming=$(dmesg -s 2097152 | sed -n 's/^.*RUBENS-LK-CMDLINE: //p' | sed -n '1p')
+printf '%s\n' "$incoming" > /run/rubens-loader-cmdline
 cmdline="$(cat /etc/rubens-bootargs) $(cat /proc/cmdline) $incoming"
 rootdev=$(partition rootfs_part sdc86)
 store=$(partition sysmod_part sdc83)

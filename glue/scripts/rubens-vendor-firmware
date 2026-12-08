@@ -1,0 +1,174 @@
+#!/usr/bin/python3
+"""Mount the selected Rubens vendor logical partition before firmware consumers start."""
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+SYS_BLOCK = Path("/sys/class/block")
+MOUNT = Path("/run/rubens-vendor")
+MAPPER = "rubens-vendor"
+SECTOR = 512
+
+
+def run(*args, **kwargs):
+    return subprocess.run(args, check=True, **kwargs)
+
+
+def partition(label):
+    matches = [p for p in SYS_BLOCK.iterdir()
+               if f"PARTNAME={label}" in (p / "uevent").read_text().splitlines()]
+    if len(matches) != 1:
+        raise ValueError(f"expected one physical {label} partition, found {len(matches)}")
+    return matches[0]
+
+
+def boot_slot():
+    args = Path("/proc/cmdline").read_text()
+    saved = Path("/run/rubens-loader-cmdline")
+    if saved.exists():
+        args += "\n" + saved.read_text()
+    config = Path("/proc/bootconfig")
+    if config.exists():
+        args += "\n" + config.read_text()
+    values = set(re.findall(r'(?:^|\s)androidboot\.slot(?:_suffix)?\s*=\s*"?_?([^\s"]+)', args))
+    if values:
+        if values not in ({"a"}, {"b"}):
+            raise ValueError(f"invalid or conflicting boot slots: {values}")
+        return values.pop()
+    luns = list(Path("/sys/devices/platform").glob("soc*/*.ufshci/attributes/boot_lun_enabled"))
+    if len(luns) != 1:
+        raise ValueError("cannot identify the boot UFS controller")
+    value = int(luns[0].read_text(), 0)
+    if value not in (1, 2):
+        raise ValueError(f"unknown UFS boot LUN {value}")
+    return "ab"[value - 1]
+
+
+def checked_record(data, field):
+    # Android liblp hashes the record with its own checksum field zeroed.
+    return hashlib.sha256(data[:field] + bytes(32) + data[field+32:]).digest() == data[field:field+32]
+
+
+def geometry(fd):
+    for pos in (4096, 8192):
+        raw = os.pread(fd, 4096, pos)
+        magic, size, span, slots = struct.unpack_from("<II32xII", raw)
+        if (magic == 0x616c4467 and 52 <= size <= len(raw) and checked_record(raw[:size], 8)
+                and 512 <= span <= 4 * 1024**2 and span % SECTOR == 0 and 2 <= slots <= 8):
+            return span, slots
+    raise ValueError("invalid super geometry")
+
+
+def metadata(fd, slot, span, slots):
+    for index in (slot, slot + slots):
+        raw = os.pread(fd, span, 12288 + index * span)
+        magic, major, minor, size, tables_size = struct.unpack_from("<IHHI32xI", raw)
+        if magic != 0x414c5030 or major != 10 or minor > 2 or size not in (128, 256):
+            continue
+        tables = raw[size:size+tables_size]
+        if (size + tables_size <= len(raw) and checked_record(raw[:size], 12)
+                and hashlib.sha256(tables).digest() == raw[48:80]):
+            return raw[:size], tables
+    raise ValueError("no valid super metadata for the selected slot")
+
+
+def records(header, tables, descriptor, fmt):
+    offset, count, stride = struct.unpack_from("<III", header, descriptor)
+    if stride != struct.calcsize(fmt) or offset + count * stride > len(tables):
+        raise ValueError("invalid super table descriptor")
+    return list(struct.iter_unpack(fmt, tables[offset:offset + count * stride]))
+
+
+def vendor_table(fd, suffix, capacity, devno):
+    span, slots = geometry(fd)
+    header, tables = metadata(fd, "ab".index(suffix), span, slots)
+    devices = records(header, tables, 116, "<QIIQ36sI")
+    if len(devices) != 1:
+        raise ValueError("expected single-device super")
+    first, _, _, size, name, flags = devices[0]
+    if name.rstrip(b"\0") != b"super" or flags or size != capacity or first * SECTOR < 12288 + 2 * slots * span:
+        raise ValueError("super device bounds or name mismatch")
+    parts = records(header, tables, 80, "<36sIIII")
+    label = f"vendor_{suffix}".encode()
+    selected = [p for p in parts if p[0].rstrip(b"\0") == label]
+    if len(selected) != 1:
+        raise ValueError(f"cannot identify {label.decode()}")
+    _, attrs, start, count, _ = selected[0]
+    extents = records(header, tables, 92, "<QIQI")
+    if attrs & 8 or not count or start + count > len(extents):
+        raise ValueError("vendor disabled or missing extents")
+    lines = []
+    logical = 0
+    for sectors, kind, physical, source in extents[start:start+count]:
+        if (kind != 0 or source != 0 or not sectors or physical < first
+                or physical + sectors > capacity // SECTOR):
+            raise ValueError("unsupported or invalid vendor extent")
+        lines.append(f"{logical} {sectors} linear {devno} {physical}")
+        logical += sectors
+    return "\n".join(lines) + "\n"
+
+
+def check_ota():
+    # A raw linear mapping omits Android's COW overlay during a virtual A/B OTA.
+    device = Path("/dev") / partition("metadata").name
+    with TemporaryDirectory(dir="/run") as tmp:
+        run("mount", "-t", "ext4", "-o", "ro,noload,nodev,nosuid,noexec", device, tmp)
+        try:
+            ota = Path(tmp) / "ota"
+            state = ota / "state"
+            snapshots = ota / "snapshots"
+            if (state.exists() and state.stat().st_size) or (snapshots.exists() and any(snapshots.iterdir())):
+                raise ValueError("Android OTA state present; cannot mount the base vendor directly")
+        finally:
+            run("umount", tmp)
+
+
+def mapped_device():
+    # devtmpfs provides dm-N before udev creates /dev/mapper/<name>.
+    name = run("dmsetup", "info", "-c", "--noheadings", "-o", "blkdevname", MAPPER,
+               capture_output=True, text=True).stdout.strip()
+    if not re.fullmatch(r"dm-\d+", name):
+        raise ValueError(f"unexpected device-mapper node {name!r}")
+    return Path("/dev") / name
+
+
+def main():
+    suffix = boot_slot()
+    super_part = partition("super")
+    physical = (super_part / "dev").read_text().strip()
+    capacity = int((super_part / "size").read_text()) * SECTOR
+    with (Path("/dev") / super_part.name).open("rb", buffering=0) as disk:
+        table = vendor_table(disk.fileno(), suffix, capacity, physical)
+    if os.path.ismount(MOUNT):
+        if MOUNT.stat().st_dev != mapped_device().stat().st_rdev:
+            raise ValueError("unexpected existing vendor mount")
+        current = run("dmsetup", "table", MAPPER, capture_output=True, text=True).stdout
+        if current.split() != table.split():
+            raise ValueError("existing vendor mapping does not match selected slot")
+    else:
+        check_ota()
+        MOUNT.mkdir(mode=0o755, exist_ok=True)
+        run("dmsetup", "create", MAPPER, "--readonly", "--noudevsync",
+            input=table, text=True)
+        try:
+            run("mount", "-t", "erofs", "-o", "ro,nodev,nosuid,noexec", mapped_device(), MOUNT)
+        except BaseException:
+            run("dmsetup", "remove", "--noudevsync", MAPPER)
+            raise
+    print(f"mounted vendor_{suffix} from {super_part.name} at {MOUNT}", flush=True)
+    # MediaTek CONNINFRA_IOCTL_DO_MODULE_INIT (_IOR(0xc2, 2, int)).
+    with open("/dev/conninfra_dev", "rb", buffering=0) as control:
+        fcntl.ioctl(control, 0x8004c202, bytearray(4))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, struct.error, subprocess.CalledProcessError) as exc:
+        sys.exit(f"rubens-vendor-firmware: {exc}")

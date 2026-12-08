@@ -1,0 +1,11 @@
+[Unit]
+Description=Mount stock Rubens vendor firmware and start connectivity
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=rubens-glue-setup.service systemd-modules-load.service systemd-udevd.service systemd-udev-trigger.service sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/mnt/sysmod/glue/scripts/rubens-vendor-firmware

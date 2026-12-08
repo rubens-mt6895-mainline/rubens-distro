@@ -89,6 +89,7 @@ def main():
 
     inventory = [line.split() for line in (HERE / "inventory.tsv").read_text().splitlines()]
     payload = {}
+    vendor_links = {}
     SCRATCH.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="rubens-firmware.", dir=SCRATCH) as tmp:
         sources = {}
@@ -99,6 +100,10 @@ def main():
             names = [origin for _, src, _, origin in inventory if PACKAGED.get(src, src) == "debian"]
             sources["debian"] = debian_blobs(args.extract, names, args.raw, Path(tmp))
         for digest, source, name, origin in inventory:
+            if source == "vendor":
+                if args.stage:
+                    vendor_links[name] = Path("/run/rubens-vendor/firmware") / origin
+                continue
             input_path = (HERE / source if source in PACKAGED else LOCAL) / name
             archive = PACKAGED.get(source, source)
             if args.stage:
@@ -115,6 +120,11 @@ def main():
     for path, data in payload.items():
         install(path, data)
     if args.stage:
+        for name, target in vendor_links.items():
+            link = dest / name
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.unlink(missing_ok=True)
+            link.symlink_to(target)
         install(dest / "LICENSE.wireless-regdb", (HERE / "wireless-regdb/LICENSE").read_bytes())
         stage_links(dest)
     print(f"{len(payload)} firmware files {'staged' if args.stage else 'imported'}")

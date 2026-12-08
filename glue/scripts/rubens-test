@@ -8,6 +8,8 @@ check() {
     if "$@"; then echo "OK    $label"; else echo "FAIL  $label"; failed=1; fi
 }
 check 'cust mounted' mountpoint -q /mnt/sysmod
+check 'stock vendor mounted' mountpoint -q /run/rubens-vendor
+check 'vendor GPU firmware' test -s /lib/firmware/arm/mali/arch10.8/mali_csffw.bin
 check 'firmware mounted' mountpoint -q /lib/firmware
 check 'touch firmware' test -s /lib/firmware/st_fts_L11a.ftb
 wifi_calibration() {
