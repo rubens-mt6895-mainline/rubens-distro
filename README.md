@@ -60,7 +60,7 @@ fastboot reboot
 在手机的 U-Boot 菜单中（音量键选择、电源键确认）选择 **Enter USB fastboot**。
 
 ```sh
-fastboot flash cust build/kernel-0.1+.img
+fastboot -S 8M flash cust build/kernel-0.1+.img
 fastboot reboot
 ```
 
