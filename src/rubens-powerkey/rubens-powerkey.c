@@ -37,9 +37,9 @@
 
 #define POWER_KEY "/dev/input/rubens-power"
 
-static void gdbus_call(const char *dest, const char *path, const char *method,
-		       const char *const args[], int capture,
-		       char *out, size_t outsz)
+static void gdbus_call(int system_bus, const char *dest, const char *path,
+		       const char *method, const char *const args[],
+		       int capture, char *out, size_t outsz)
 {
 	int fds[2] = { -1, -1 };
 	pid_t pid;
@@ -63,7 +63,7 @@ static void gdbus_call(const char *dest, const char *path, const char *method,
 		int i = 0, j;
 
 		/* the user manager does not always export the session bus */
-		if (!getenv("DBUS_SESSION_BUS_ADDRESS")) {
+		if (!system_bus && !getenv("DBUS_SESSION_BUS_ADDRESS")) {
 			char addr[64];
 
 			snprintf(addr, sizeof(addr), "unix:path=/run/user/%u/bus",
@@ -77,7 +77,9 @@ static void gdbus_call(const char *dest, const char *path, const char *method,
 		}
 		argv[i++] = "gdbus";
 		argv[i++] = "call";
-		argv[i++] = "--session";
+		argv[i++] = system_bus ? "--system" : "--session";
+		argv[i++] = "--timeout";
+		argv[i++] = "3";
 		argv[i++] = "--dest";
 		argv[i++] = dest;
 		argv[i++] = "--object-path";
@@ -122,10 +124,55 @@ static void set_power_save_mode(int mode)
 	args[1] = "PowerSaveMode";
 	args[2] = val;
 	args[3] = NULL;
-	gdbus_call("org.gnome.Mutter.DisplayConfig",
+	gdbus_call(0, "org.gnome.Mutter.DisplayConfig",
 		   "/org/gnome/Mutter/DisplayConfig",
 		   "org.freedesktop.DBus.Properties.Set",
 		   args, 0, NULL, 0);
+}
+
+/* Check both ScreenSaver.GetActive and logind's LockedHint: gnome-shell can
+   leave GetActive returning false while the session is already locked, and
+   calling Lock() in that state blocks until the D-Bus timeout. */
+static int session_locked(void)
+{
+	char buf[128];
+	const char *args[3];
+	const char *p, *end;
+	char session_path[96];
+	size_t len;
+
+	gdbus_call(0, "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver",
+		   "org.gnome.ScreenSaver.GetActive", NULL, 1,
+		   buf, sizeof(buf));
+	if (strstr(buf, "(true,"))
+		return 1;
+
+	args[0] = "org.freedesktop.login1.User";
+	args[1] = "Display";
+	args[2] = NULL;
+	gdbus_call(1, "org.freedesktop.login1", "/org/freedesktop/login1/user/self",
+		   "org.freedesktop.DBus.Properties.Get", args, 1,
+		   buf, sizeof(buf));
+	p = strstr(buf, "'/org/freedesktop/login1/session/");
+	if (!p)
+		return 0;
+	p++;
+	end = strchr(p, '\'');
+	if (!end)
+		return 0;
+	len = (size_t)(end - p);
+	if (len >= sizeof(session_path))
+		return 0;
+	memcpy(session_path, p, len);
+	session_path[len] = 0;
+
+	args[0] = "org.freedesktop.login1.Session";
+	args[1] = "LockedHint";
+	args[2] = NULL;
+	gdbus_call(1, "org.freedesktop.login1", session_path,
+		   "org.freedesktop.DBus.Properties.Get", args, 1,
+		   buf, sizeof(buf));
+	return strstr(buf, "true") != NULL;
 }
 
 /* DRM card numbers depend on probe order. Read the internal DSI panel. */
@@ -157,7 +204,6 @@ static int display_blank(void)
 static void on_power_press(void)
 {
 	static double last_action_ms;
-	char buf[64];
 	struct timespec now;
 	double now_ms;
 	int blank;
@@ -181,13 +227,10 @@ static void on_power_press(void)
 		return;
 	}
 
-	gdbus_call("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver",
-		   "org.gnome.ScreenSaver.GetActive", NULL, 1,
-		   buf, sizeof(buf));
-	if (!strstr(buf, "(true,")) {
+	if (!session_locked()) {
 		/* unlocked: the press means lock */
 		fprintf(stderr, "rubens-powerkey: lock\n");
-		gdbus_call("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver",
+		gdbus_call(0, "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver",
 			   "org.gnome.ScreenSaver.Lock", NULL, 0, NULL, 0);
 		return;
 	}
