@@ -1,0 +1,7 @@
+# Redmi K50 charge limit. Takes effect on the next battery event.
+# 1 = enable the limit, 0 = disable (default).
+ENABLE=0
+# Stop charging at this percentage.
+END=80
+# Resume charging at or below this percentage (keep it below END).
+START=75

@@ -1,0 +1,7 @@
+[Unit]
+Description=Apply the Redmi K50 80 percent charge limit
+After=rubens-glue-setup.service
+
+[Service]
+Type=oneshot
+ExecStart=/mnt/sysmod/glue/scripts/k50-charge-limit

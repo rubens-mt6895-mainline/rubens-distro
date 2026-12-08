@@ -1,0 +1,13 @@
+#!/bin/sh
+# Grow the unmounted userdata filesystem. The f2fs magic is little-endian
+# at offset 1024. Its recognition by blkid depends on BusyBox's configuration.
+set -eu
+dev=${1:?expected userdata device}
+[ -b "$dev" ] || exit 1
+if [ "$(od -An -tx1 -j1024 -N4 "$dev" | tr -d ' \n')" = 1020f5f2 ]; then
+    exec /sbin/resize.f2fs "$dev"
+fi
+case "$(busybox blkid "$dev")" in
+    *'TYPE="ext4"'*) exec /sbin/resize2fs "$dev" ;;
+    *) echo "Unsupported root filesystem on $dev" >&2; exit 1 ;;
+esac

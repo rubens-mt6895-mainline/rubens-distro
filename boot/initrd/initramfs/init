@@ -1,0 +1,52 @@
+#!/bin/sh
+export PATH=/bin:/sbin
+set -ef
+. /init_functions.sh
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs -o mode=755 tmpfs /run
+
+# setup_arch() logs the incoming FDT command line, then replaces it with
+# the embedded DT's /chosen. Recover the loader's initrd options on this tree.
+incoming=$(dmesg -s 2097152 | sed -n 's/^.*RUBENS-LK-CMDLINE: //p' | sed -n '1p')
+cmdline="$(cat /etc/rubens-bootargs) $(cat /proc/cmdline) $incoming"
+rootdev=$(partition rootfs_part sdc86)
+store=$(partition sysmod_part sdc83)
+nvdata=$(partition nvdata_part sdc13)
+expdb=$(partition expdb_part sdc11)
+[ "$rootdev" != "$store" ] && [ "$rootdev" != "$nvdata" ] && [ "$rootdev" != "$expdb" ] || exit 1
+
+# Permit globs for sysfs discovery after parsing the command line.
+set +f
+wait_for_block "$rootdev"
+seed_nvdata
+# Preserve expdb's last crash until collection and the Rubens ipanic header
+# have been validated. Normal boot does not require a write to this partition.
+if setup_usb_network; then
+    start_udhcpd || echo 'rubens: DHCP unavailable' >&2
+else
+    echo 'rubens: USB network unavailable' >&2
+fi
+debug=0
+for arg in $cmdline; do
+    case "$arg" in initrd_hang) debug=1 ;; initrd_hang=*) debug=${arg#*=} ;; esac
+done
+case "$debug" in 1)
+    mkdir -p /dev/pts
+    mount -t devpts devpts /dev/pts
+    telnetd -b 172.16.42.1 -l /bin/sh || echo 'rubens: telnet unavailable'
+    while :; do sleep 300; done ;;
+esac
+/expand-part "$rootdev" || echo "rubens: grow failed, attempting to mount $rootdev at its existing size" >&2
+mount -t ext4,f2fs -o rw "$rootdev" /newroot
+bind_sysmod
+[ -x /newroot/sbin/init ] || { echo 'rubens: missing rootfs /sbin/init'; exit 1; }
+killall udhcpd 2>/dev/null || :
+handoff_nvdata
+for dir in run sys proc dev; do
+    mkdir -p "/newroot/$dir"
+    mount -o move "/$dir" "/newroot/$dir"
+done
+start_rootfs_init /newroot

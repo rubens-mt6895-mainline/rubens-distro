@@ -1,0 +1,3 @@
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="fts", SYMLINK+="input/rubens-touch"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="mtk-spmi-keys", SYMLINK+="input/rubens-power"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="mtk-kpd", SYMLINK+="input/rubens-keypad"

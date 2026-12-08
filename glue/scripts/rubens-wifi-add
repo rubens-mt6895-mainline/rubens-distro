@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+case $# in
+    1) exec nmcli device wifi connect "$1" ;;
+    2) exec nmcli device wifi connect "$1" password "$2" ;;
+    *) echo 'Usage: rubens-wifi-add SSID [PASSWORD]' >&2; exit 2 ;;
+esac

@@ -1,0 +1,2 @@
+SUBSYSTEM=="power_supply", ACTION=="change", ENV{POWER_SUPPLY_TYPE}=="Battery", TAG+="systemd", ENV{SYSTEMD_WANTS}+="k50-charge-limit.service"
+SUBSYSTEM=="power_supply", ACTION=="change", ENV{POWER_SUPPLY_NAME}=="mtk-master-charger", TAG+="systemd", ENV{SYSTEMD_WANTS}+="k50-charge-limit.service"

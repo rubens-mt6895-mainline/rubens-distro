@@ -1,0 +1,9 @@
+[Unit]
+Description=Rubens Orbital Server
+Requires=multi-user.target
+After=multi-user.target
+Conflicts=graphical.target gdm.service display-manager.service
+AllowIsolate=yes
+
+[Install]
+Alias=server.target

@@ -1,0 +1,7 @@
+[Match]
+Type=gadget
+
+[Link]
+# The initrd already configures this live NCM interface and its address.
+NamePolicy=keep
+MACAddressPolicy=none

@@ -1,0 +1,11 @@
+[Unit]
+Description=Lock and wake the Rubens GNOME session with the power key
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/local/bin/rubens-powerkey
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

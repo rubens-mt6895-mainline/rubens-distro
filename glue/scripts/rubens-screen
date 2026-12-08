@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+for backlight in /sys/class/backlight/*; do
+    [ -r "$backlight/brightness" ] && break
+done
+[ -r "$backlight/brightness" ] || { echo 'No backlight registered' >&2; exit 1; }
+current=$(cat "$backlight/brightness")
+saved=/run/rubens-screen/brightness
+action=${1:-status}
+if [ "$action" = toggle ]; then
+    if [ "$current" -eq 0 ]; then action=on; else action=off; fi
+fi
+case "$action" in
+    status) echo "$current / $(cat "$backlight/max_brightness")" ;;
+    off) if [ "$current" -gt 0 ]; then
+             mkdir -p /run/rubens-screen
+             echo "$current" > "$saved"
+             echo 0 > "$backlight/brightness"
+         fi ;;
+    on) if [ "$current" -eq 0 ]; then
+            level=$(cat "$saved" 2>/dev/null || cat "$backlight/max_brightness")
+            echo "$level" > "$backlight/brightness"
+        fi ;;
+    *) echo 'Usage: rubens-screen on|off|toggle|status' >&2; exit 2 ;;
+esac

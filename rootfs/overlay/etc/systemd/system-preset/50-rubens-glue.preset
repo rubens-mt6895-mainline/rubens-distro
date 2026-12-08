@@ -1,0 +1,5 @@
+# The sysmod generator supplies these wants at runtime.
+disable rubens-glue-setup.service
+disable rubens-zram.service
+disable rubens-wifi-auto.*
+disable rubens-bt-auto.service

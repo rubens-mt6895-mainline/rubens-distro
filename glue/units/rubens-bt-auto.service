@@ -1,0 +1,10 @@
+[Unit]
+Description=Enable Low Energy on the Rubens Bluetooth controller
+After=bluetooth.service
+Wants=bluetooth.service
+ConditionPathExists=/usr/bin/btmgmt
+
+[Service]
+Type=oneshot
+ExecStart=/mnt/sysmod/glue/scripts/rubens-bt-auto
+TimeoutStartSec=75

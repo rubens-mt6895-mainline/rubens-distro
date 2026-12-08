@@ -1,0 +1,28 @@
+#!/bin/sh
+# Stateless 80/75 charge limit, run by udev on power_supply events.
+# The MT6375 STATUS setter takes an enable bit (0 stops, 1 resumes charging).
+set -u
+ENABLE=0
+START=75
+END=80
+[ -r /etc/default/k50-charge-limit ] && . /etc/default/k50-charge-limit
+charger=${CHARGER:-/sys/class/power_supply/mtk-master-charger}
+[ -w "$charger/status" ] || exit 0
+[ "$(cat "$charger/online" 2>/dev/null)" = 1 ] || exit 0
+# Disabled: only undo a stop left behind by an earlier enabled run.
+if [ "$ENABLE" != 1 ]; then
+    END=101
+    START=100
+fi
+for battery in /sys/class/power_supply/*; do
+    [ "$(cat "$battery/type" 2>/dev/null)" = Battery ] || continue
+    capacity=$(cat "$battery/capacity" 2>/dev/null) || continue
+    status=$(cat "$charger/status" 2>/dev/null)
+    if [ "$capacity" -ge "$END" ] && [ "$status" = Charging ]; then
+        echo 0 > "$charger/status"
+    elif [ "$capacity" -le "$START" ] && [ "$status" != Charging ]; then
+        echo 1 > "$charger/status"
+    fi
+    break
+done
+exit 0

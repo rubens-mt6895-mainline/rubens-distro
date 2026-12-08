@@ -1,0 +1,5 @@
+#!/bin/sh
+# Let systemd finish unmounting and run the staged kernel updater.
+set -eu
+sync
+exec systemctl reboot

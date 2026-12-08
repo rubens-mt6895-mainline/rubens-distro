@@ -1,0 +1,13 @@
+[Unit]
+Description=Rubens zram swap (lz4, 50 percent of RAM)
+# No After=: the script modprobes zram itself, so there is no ordering
+# need on systemd-modules-load.service; start as early as possible.
+
+ConditionPathExists=/sys/class/zram-control
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=30
+ExecStart=/mnt/sysmod/glue/scripts/rubens-zram start
+ExecStop=/mnt/sysmod/glue/scripts/rubens-zram stop

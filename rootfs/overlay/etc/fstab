@@ -1,0 +1,1 @@
+LABEL=rootfs / f2fs defaults,noatime 0 0

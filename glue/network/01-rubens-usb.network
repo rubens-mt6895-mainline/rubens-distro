@@ -1,0 +1,18 @@
+[Match]
+Type=gadget
+
+[Network]
+Address=172.16.42.1/16
+ConfigureWithoutCarrier=yes
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+DHCP=no
+DHCPServer=yes
+
+[DHCPServer]
+# One USB peer, with the same lease as the initrd (172.16.0.0 + 10754).
+PoolOffset=10754
+PoolSize=1
+PersistLeases=no
+EmitRouter=no
+EmitDNS=no

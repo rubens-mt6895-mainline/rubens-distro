@@ -1,0 +1,22 @@
+#!/bin/sh
+# Read-only checks; optional hardware can be inspected ahead of Phase 2.
+set -u
+failed=0
+check() {
+    label=$1
+    shift
+    if "$@"; then echo "OK    $label"; else echo "FAIL  $label"; failed=1; fi
+}
+check 'cust mounted' mountpoint -q /mnt/sysmod
+check 'firmware mounted' mountpoint -q /lib/firmware
+check 'touch firmware' test -s /lib/firmware/st_fts_L11a.ftb
+wifi_calibration() {
+    test -s /lib/firmware/mediatek/mt6895/WIFI ||
+        test -s /lib/firmware/updates/mediatek/mt6895/WIFI
+}
+check 'Wi-Fi calibration' wifi_calibration
+check 'factory BT address' test -s /lib/firmware/mediatek/mt6895/BT_Addr
+check 'kernel glue' systemctl is-active --quiet rubens-glue-setup.service
+check 'L11A panel backlight' test -r /sys/class/backlight/l11a/brightness
+check 'ALSA card' test -r /proc/asound/card0/id
+exit "$failed"

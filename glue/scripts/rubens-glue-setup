@@ -1,0 +1,47 @@
+#!/bin/sh
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+
+GLUE=${RUBENS_GLUE_ROOT:-/mnt/sysmod/glue}
+RUN=${RUBENS_GLUE_RUN_ROOT:-/run}
+STATE=$RUN/rubens-glue
+log() { echo "rubens-glue-setup: $*" >&2; }
+trap 'rm -f "$STATE/links.new"' EXIT
+
+# Refuse a mismatched manifest before changing existing configuration.
+[ -f "$GLUE/manifest" ] || { log "missing manifest"; exit 1; }
+[ "$(head -n 1 "$GLUE/manifest")" = 'abi 1' ] || { log "unsupported manifest ABI"; exit 1; }
+mkdir -p "$STATE"
+
+valid_run_path() {
+    case "$1" in ''|/*|..|../*|*/../*|*/..) return 1 ;; esac
+}
+
+# On an explicit service restart, remove only links we previously created
+# and which still point to our source. Preserve files replaced by a consumer.
+if [ -f "$STATE/links" ]; then
+    while read -r dest src; do
+        valid_run_path "$dest" && valid_run_path "$src" || exit 1
+        if [ -L "$RUN/$dest" ] && [ "$(readlink "$RUN/$dest")" = "$GLUE/$src" ]; then
+            rm -f "$RUN/$dest"
+        fi
+    done < "$STATE/links"
+fi
+: > "$STATE/links.new"
+while read -r kind dest src; do
+    [ "$kind" = run ] || continue
+    valid_run_path "$dest" && valid_run_path "$src" || { log "invalid runtime path"; exit 1; }
+    rel=$dest/${src##*/}
+    target=$RUN/$rel
+    mkdir -p "$RUN/$dest"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        if [ ! -L "$target" ] || [ "$(readlink "$target")" != "$GLUE/$src" ]; then
+            log "keeping runtime override $target"
+            continue
+        fi
+    fi
+    ln -sfn "$GLUE/$src" "$target"
+    printf '%s %s\n' "$rel" "$src" >> "$STATE/links.new"
+done < "$GLUE/manifest"
+mv -f "$STATE/links.new" "$STATE/links"
+
