@@ -27,7 +27,7 @@ The sanitized image README's checksum differs from the accompanying list. Both b
 - **VCP and VA-API.** The Rubens kernel enables the VCP-backed V4L2 decoder and encoder, and `rubens-vendor-firmware` stages the matching stock VCP image from `vcp_a`/`vcp_b`. VA-API also needs a DRM render node and a userspace driver. In an arm64 rootfs with build-essential, libva-dev and matching V4L2 headers, build the upstream Makefile and install `mtk_vcp_drv_video.so` in the multiarch DRI directory. Test with `LIBVA_DRIVER_NAME=mtk_vcp vainfo --display drm`. [VA-API driver](https://github.com/MT6895-Mainline/vaapi-mtk-vcp)
 - **Camera.** First identify the Rubens media graph and obtain matching drivers for its sensors. Build the selected libcamera pipeline with Meson/Ninja in the target rootfs and check enumeration with `cam -l`. Upstream targets xaga. [MT6895 libcamera](https://github.com/MT6895-Mainline/libcamera)
 - **Fingerprint.** The tested Rubens uses FPC1542 L11 (HWID 0x1e22). The SPI transport, hardware-backed fingerprint HAL and Gatekeeper enrollment flow are available to GNOME via fprintd. [Rubens FPC integration](https://github.com/rubens-mt6895-mainline/k50-fingerprint)
-- **TEE.** The NoGZ tooling operates on offline, exact-match TEE/LK firmware profiles. The published profiles do not include rubens and the Bionic probe below uses the stock vendor interface. [TEE project](https://github.com/MT6895-Mainline/mtk-mod-tee-nogz)
+- **TEE.** The Rubens kernel builds `drivers/tee/teei/isee.ko` with `CONFIG_MICROTRUST_TEE_SUPPORT=m`. The fingerprint service loads it before starting the stock `teei_daemon`.
 - **Early boot.** Upstream initramfs provided the nvdata filenames, partition defaults and timing of firmware requests. The Rubens kernel's own provisioning helper documents its BT byte order. [MT6895 initramfs](https://github.com/MT6895-Mainline/initramfs)
 
 ## Rubens Bionic runtime
@@ -47,4 +47,4 @@ sudo /mnt/sysmod/glue/scripts/rubens-bionic list ccci_fsd
 sudo /mnt/sysmod/glue/scripts/rubens-bionic run teei_daemon -h
 ```
 
-The stock daemon prints usage and exits with status 1. Both commands run as UID 65534 in private mount and PID namespaces with three basic character devices. The ISEE transport and its current hardware-test status are described in the [Rubens ISEE notes](https://github.com/rubens-mt6895-mainline/k50-isee).
+The stock daemon prints usage and exits with status 1. Both commands run as UID 65534 in private mount and PID namespaces with three basic character devices. The ISEE transport and its current hardware-test status are described in the [Rubens ISEE notes](https://github.com/rubens-mt6895-mainline/linux/blob/port/rubens-clean/drivers/tee/teei/README.md).

@@ -140,11 +140,13 @@ def stage_modules(stage, kernel):
                    "CONFIG_MTK_COMBO_USERSPACE_INIT=y"):
         if option not in config:
             raise ValueError(f"stock vendor mount requires {option} in the prepared kernel")
+    if "CONFIG_MICROTRUST_TEE_SUPPORT=m" not in config:
+        raise ValueError("build the prepared Rubens kernel with CONFIG_MICROTRUST_TEE_SUPPORT=m")
     for protocol in ("rfcomm", "bnep"):
         module = kernel / f"net/bluetooth/{protocol}/{protocol}.ko"
         if f"CONFIG_BT_{protocol.upper()}=y" not in config and not module.is_file():
             raise ValueError(f"build Bluetooth {protocol} support before packaging")
-    for module in ("drivers/gpu/drm/panthor/panthor.ko", "drivers/input/misc/aw8697.ko",
+    for module in ("drivers/tee/teei/isee.ko", "drivers/gpu/drm/panthor/panthor.ko", "drivers/input/misc/aw8697.ko",
                    "sound/soc/codecs/tfa98xx/snd-soc-tfa98xx.ko",
                    "sound/soc/mediatek/mt6895/mt6895-mt6368.ko"):
         if not (kernel / module).is_file():
@@ -158,7 +160,7 @@ def stage_modules(stage, kernel):
             raise ValueError(f"{module}: expected vermagic for {release}")
         install(module, dest / "kernel" / module.relative_to(kernel))
     scratch = Path(os.environ.get("SCRATCH", DISTRO / "workspace/build")).resolve()
-    external = [(DISTRO / "src/rubens-isee", "isee"), (DISTRO / "src/rubens-fpc", "rubens_fpc")]
+    external = [(DISTRO / "src/rubens-fpc", "rubens_fpc")]
     if not any(line in ("CONFIG_INPUT_UINPUT=y", "CONFIG_INPUT_UINPUT=m") for line in config):
         # Use the matching input core for the HAL's navigation input device.
         tree = scratch / "rubens-uinput-source"
