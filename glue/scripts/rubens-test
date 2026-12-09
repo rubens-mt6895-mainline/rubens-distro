@@ -21,4 +21,11 @@ check 'factory BT address' test -s /lib/firmware/mediatek/mt6895/BT_Addr
 check 'kernel glue' systemctl is-active --quiet rubens-glue-setup.service
 check 'L11A panel backlight' test -r /sys/class/backlight/l11a/brightness
 check 'ALSA card' test -r /proc/asound/card0/id
+check 'Flash LED' test -d /sys/class/leds/white:flash
+check 'Fingerprint transport' test -c /dev/goodix_fp
+check 'SIM tray status' test -r /sys/devices/platform/simtray/status
+check 'Haptics input' grep -qx awinic_haptic /sys/class/input/input*/name
+check 'SoC thermal zones' test -r /sys/class/thermal/thermal_zone1/temp
+check 'IR TX lirc' test -c /dev/lirc0 -a -d /sys/class/rc/rc0
+check 'Camera V4L2 nodes' test -c /dev/video0 -a -c /dev/video1 -a -c /dev/video2 -a -c /dev/video3
 exit "$failed"
