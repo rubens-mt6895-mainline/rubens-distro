@@ -21,7 +21,7 @@ docs/       相关文档（主机环境与 rootfs 配置说明）
 | --- | --- | --- |
 | `boot` | A 槽：`/dev/sdc43`；B 槽：`/dev/sdc72` | `build/boot.img`，U-Boot |
 | `cust` | `/dev/sdc83` | `build/kernel-<version>.img` |
-| `userdata` | `/dev/sdc86` | `build/debian-trixie-rubens-<flavor>-<TAG>.simg` |
+| `userdata` | `/dev/sdc86` | `build/debian-trixie-rubens-<flavor>-<YYYYMMDD>.simg` |
 
 ### 依赖的原厂分区
 
@@ -51,7 +51,7 @@ docs/       相关文档（主机环境与 rootfs 配置说明）
 
 ```sh
 fastboot flash boot build/boot.img
-fastboot flash userdata build/debian-trixie-rubens-server-local.simg
+fastboot flash userdata build/debian-trixie-rubens-server-<YYYYMMDD>.simg
 fastboot reboot
 ```
 
@@ -167,42 +167,4 @@ sudo /mnt/sysmod/glue/scripts/safe-reboot                  # sync 后通过 syst
 
 ## Building
 
-### 前置准备
-
-- **内核产物**：在 `workspace/build/linux-mt6895/` 准备好已编译的 `Image`、设备树（DTB）与内核模块。
-- **固件与基础系统**：所需的四个本地固件输入已随仓库提供。另需准备 Debian 13 arm64 基础 rootfs（`RUBENS_BASE`）。详见 [固件来源与目录说明](firmware/README.md) · [基础启动镜像](boot/base/README.md)。
-- **主机依赖**：AArch64 工具链（交叉或原生）、`e2fsprogs`、`kmod`、`make`、`cpio`、`gzip`、`python3`、`tar`、`xz`；在非 arm64 主机上构建 rootfs 还需要 `binfmt_misc` 支持（`chroot` 与 F2FS 打包步骤会调用 `sudo`）。更多细节见 [主机环境与 Rootfs 配置](docs/ROOTFS.md)。
-
-### 构建命令
-
-在仓库根目录执行：
-
-```sh
-# 1. 设置基础 rootfs 路径与镜像标签
-export RUBENS_BASE=/home/u57u/Projects/sirius-distro/workspace/build/base
-export TAG=local
-
-# 2. 按需构建各目标
-./build.sh initrd         # initramfs -> workspace/build/initrd.cpio.gz
-./build.sh boot           # U-Boot    -> build/boot.img
-./build.sh kernel         # sysmod    -> build/kernel-<version>.img 与 .tar.xz（别名 sysmod）
-./build.sh rootfs-gnome   # GNOME 镜像 -> build/debian-trixie-rubens-gnome-<TAG>.simg
-./build.sh rootfs-server  # Server 镜像 -> build/debian-trixie-rubens-server-<TAG>.simg
-```
-
-常用选项与维护目标：
-
-- `./build.sh all`：依次构建 `initrd`、`boot`、`kernel`、`rootfs-gnome` 和 `rootfs-server`。
-- `./build.sh rootfs-server --no-tmp`：不使用 `/tmp`，将组装好的 rootfs 保留在 `workspace/build/rootfs/` 供检查。
-- `./build.sh clean`：清理中间构建目录与 `build/` 下的发布产物（保留固件、基础系统、`workspace/build/linux-mt6895/`、日志等）。
-
-`sysmod` 版本号由 `CHANGELOG.md` 中最新的数字版本标题与 `Unreleased` 条目自动计算；U-Boot 默认从 `cust` 读取 extlinux 配置。更多技术细节见 [启动流程](boot/README.md) · [设备服务与参考镜像核查记录](glue/README.md)。
-
-### 构建后校验
-
-可在构建主机上运行以下命令验证打包产物：
-
-```sh
-kernel/verify-phase1.sh build/kernel-0.1+.img
-scripts/verify-rootfs.sh
-```
+构建说明已移至 [docs/BUILDING.md](docs/BUILDING.md)。

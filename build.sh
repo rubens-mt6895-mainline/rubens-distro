@@ -23,15 +23,14 @@ DISTRO=$PWD
 OUT_DIR=$(realpath -m "${OUT_DIR:-$DISTRO/build}")
 SCRATCH=$(realpath -m "${SCRATCH:-$DISTRO/workspace/build}")
 RUBENS_BASE=$(realpath -m "${RUBENS_BASE:-$SCRATCH/base}")
-TAG=${TAG:-$(date +%Y%m%d-%H%M)}
-[[ $TAG =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Invalid image tag' >&2; exit 2; }
-export OUT_DIR SCRATCH TAG RUBENS_BASE
+TAG=$(date +%Y%m%d)
+export OUT_DIR SCRATCH RUBENS_BASE
 export TMPDIR=${TMPDIR:-$SCRATCH/tmp}
 mkdir -p "$OUT_DIR" "$SCRATCH" "$TMPDIR"
 as_root() {
     local key
     local settings=()
-    for key in OUT_DIR SCRATCH TAG RUBENS_BASE RUBENS_WORK RUBENS_USER RUBENS_GROUPS RUBENS_AUDIO_PKGS \
+    for key in OUT_DIR SCRATCH RUBENS_BASE RUBENS_WORK RUBENS_USER RUBENS_GROUPS RUBENS_AUDIO_PKGS \
         RUBENS_VULKAN_PKGS RUBENS_MESA_BACKPORTS RUBENS_MESA_PKGS RUBENS_BASE_PKGS RUBENS_BASE_UNITS \
         RUBENS_MIRROR RUBENS_SECURITY_MIRROR INITRD KERNEL_OUT; do
         if [[ -v $key ]]; then settings+=("$key=${!key}"); fi
