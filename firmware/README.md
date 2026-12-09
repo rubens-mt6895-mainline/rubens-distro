@@ -1,6 +1,14 @@
 # Redmi K50 固件
 
-构建 initrd / `cust` 时，[curate.py](curate.py) 打包仓库内 4 个文件，并为其余 10 个文件创建指向原厂 `vendor` 分区的符号链接（见 [inventory.tsv](inventory.tsv)）。正常构建直接运行 `./build.sh initrd` 和 `./build.sh kernel`。
+构建 initrd / `cust` 时，[stage.py](stage.py) 打包仓库内 4 个文件，并为其余 10 个文件创建指向原厂 `vendor` 分区的符号链接（见 [inventory.tsv](inventory.tsv)）。正常构建直接运行 `./build.sh initrd` 和 `./build.sh kernel`。
+
+## 构建不依赖本地镜像
+
+打包产物是要re-distribute的，因此构建尽量不要包含专有固件：
+
+- 不需要线刷包、`super.img`、参考 Debian 镜像，也不需要任何 `firmware/local/` 目录。
+- 仓库内的 4 个文件按仍然保留
+- 其余原厂内容不进包，尽量由手机开机时挂载或只读读取（见下文）。
 
 ## 随镜像打包
 
@@ -30,16 +38,6 @@ sudo journalctl -b -u rubens-vendor-firmware.service
 - Wi-Fi 通过符号链接读取 `APCFG/APRDEB/WIFI`（及可选 `WIFI_CUSTOM`）；蓝牙将 `BT_Addr` 前 6 字节倒序写入 `/run/rubens-nvdata/BT_Addr`（目录 `0700`，文件 `0600`）。
 - 出厂文件缺失时，可将**同机**备份放至 userdata 的 `/etc/rubens/nvdata/`（沿用同名）；出厂文件有效时优先使用。
 
-## 重新提取入库文件
+## 更新入库文件
 
-仅需恢复仓库内 4 个固件文件时，在仓库根目录运行：
-
-```sh
-# 从线刷包（或已解出的 vendor/firmware/ 目录）提取 ST 触摸文件
-python3 firmware/curate.py --extract-stock <线刷包或 vendor/firmware/ 目录>
-
-# 从参考镜像目录（或加 --raw 指定已转换的 .raw）提取监管数据库
-python3 firmware/curate.py --extract <参考镜像目录> [--raw <debian.raw>]
-```
-
-- `--extract-stock` 传入线刷包目录时需展开 `super.img`，`workspace/build/` 所在磁盘需预留约 12 GiB（同时提取两项约 18 GiB）；直接传入 `vendor/firmware/` 目录可跳过展开。
+入库的 4 个文件是固定版本，`stage.py` 只做校验与安装，不提供提取功能。需要更新时，在仓库外自行从原厂 `vendor_a`（ST 触摸）或 Debian `wireless-regdb`（监管数据库）取得新文件，替换后同步更新 [inventory.tsv](inventory.tsv) 中对应的 SHA-256。

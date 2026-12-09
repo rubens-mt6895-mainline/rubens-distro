@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - **Kernel artifacts**: a compiled `Image`, device tree (DTB) and kernel modules must be ready in `workspace/build/linux-mt6895/`.
-- **Firmware and base system**: the four local firmware inputs ship with the repository. You also need a Debian 13 arm64 base rootfs (`RUBENS_BASE`). See [firmware sources and layout](../firmware/README.md) · [base boot image](../boot/base/README.md).
+- **Firmware and base system**: the four pinned firmware files ship with the repository; no stock or reference images are needed. You also need a Debian 13 arm64 base rootfs (`RUBENS_BASE`). See [firmware sources and layout](../firmware/README.md) · [base boot image](../boot/base/README.md).
 - **Host dependencies**: an AArch64 toolchain (cross or native), `e2fsprogs`, `kmod`, `make`, `cpio`, `gzip`, `python3`, `tar`, `xz`; building the rootfs on a non-arm64 host additionally requires `binfmt_misc` support (the `chroot` and F2FS packing steps call `sudo`). More details in [host environment and rootfs configuration](ROOTFS.md).
 
 ## Build commands

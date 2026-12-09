@@ -215,7 +215,7 @@ def main():
         stage = work / "tree"
         stage.mkdir()
         stage_boot(stage, kernel, initrd, version)
-        run(sys.executable, DISTRO / "firmware/curate.py", "--stage", stage / "lib/firmware")
+        run(sys.executable, DISTRO / "firmware/stage.py", "--stage", stage / "lib/firmware")
         glue = stage / "glue"
         shutil.copytree(DISTRO / "glue", glue, symlinks=True)
         shutil.copytree(DISTRO / "src/rubens-fpc/glue", glue, symlinks=True, dirs_exist_ok=True)

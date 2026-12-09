@@ -57,7 +57,7 @@ cmd_initrd() (
     cp -a "$DISTRO/boot/initrd/initramfs" "$stage"
     mkdir -p "$stage"/{dev,proc,sys,run,newroot,etc}
     cp "$DISTRO/boot/bootargs" "$stage/etc/rubens-bootargs"
-    python3 "$DISTRO/firmware/curate.py" --stage "$stage/lib/firmware"
+    python3 "$DISTRO/firmware/stage.py" --stage "$stage/lib/firmware"
     for cmd in sh awk cat chmod cp cut dmesg grep ifconfig ip killall ln ls mkdir mount mv od sed sleep switch_root telnetd tr udhcpd umount uname; do
         ln -s busybox "$stage/bin/$cmd"
     done
