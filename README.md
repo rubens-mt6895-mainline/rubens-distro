@@ -115,7 +115,7 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 | IR TX | Working | |
 | Camera | Partial | `cam_cap` registers `/dev/video0..3` (IMX582/IMX596/S5K4H7/GC02M1); sensor power/MCLK/init pending |
 | TEE  | Working | Microtrust ISEE |
-| Fingerprint | FPC1542 L11 | fprintd discovers the hardware through the stock FPC HAL and ISEE. [Enrollment and validation](https://github.com/rubens-mt6895-mainline/k50-fingerprint#enrollment) |
+| Fingerprint | Working | |
 | SIM tray | Working | |
 | Video decode | Working | |
 | Video encode | Working | |
