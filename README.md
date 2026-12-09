@@ -17,15 +17,15 @@ docs/       Documentation
 
 ## Partitions and Image Formats
 
-| partition | Linux device node               | Artifact                                              |
-| ------------ | --------------------------------- | ----------------------------------------------------- |
-| `boot`       | A: `/dev/sdc43`; B: `/dev/sdc72` | `build/boot.img`, U-Boot                              |
-| `cust`       | `/dev/sdc83`                      | `build/kernel-<version>.img`                          |
-| `userdata`   | `/dev/sdc86`                      | `build/debian-trixie-rubens-<flavor>-<YYYYMMDD>.simg` |
+| Partition | Linux device node | Artifact |
+| --- | --- | --- |
+| `boot` | `/dev/disk/by-partlabel/boot_a` or `/dev/disk/by-partlabel/boot_b` | `build/boot.img` (U-Boot) |
+| `cust` | `/dev/disk/by-partlabel/cust` | `build/kernel-<version>.img` |
+| `userdata` | `/dev/disk/by-partlabel/userdata` | `build/debian-trixie-rubens-<flavor>-<YYYYMMDD>.simg` |
 
 ### Why Choose `cust`
 
-`cust` (`/dev/sdc83`) originally held regional customizations in MIUI/HyperOS. It has no calibration, baseband, or device IDs. 
+`cust` (`/dev/disk/by-partlabel/cust`) originally held regional customizations in MIUI/HyperOS. It has no calibration, baseband, or device IDs.
 Unlike `super` (which uses dynamic partitions and is hard to mount), `cust` is a plain partition of about 2 GiB. It easily fits the kernel, initrd, modules, and device glue.
 Keeping system files here lets you update without wiping `userdata`, and you can flash it via fastboot, U-Boot, or Linux.
 
@@ -37,7 +37,7 @@ At runtime the system depends on the following stock partitions **read-only** (t
 | -------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `super` (`vendor_a` / `vendor_b`) | Mounted read-only by `rubens-vendor-firmware.service`; provides stock firmware for Wi-Fi / Bluetooth / connectivity subsystem, GPU, haptics, amplifier, etc. ([firmware notes](firmware/README.md)) |
 | `vcp_a` / `vcp_b`                | Read read-only by `rubens-vendor-firmware.service`; provides the VCP video codec firmware                |
-| `nvdata` (`/dev/sdc13`)           | Mounted read-only by initrd; provides factory Wi-Fi calibration and the Bluetooth MAC address             |
+| `nvdata` (`/dev/disk/by-partlabel/nvdata`)           | Mounted read-only by initrd; provides factory Wi-Fi calibration and the Bluetooth MAC address             |
 
 
 

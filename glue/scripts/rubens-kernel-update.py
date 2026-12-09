@@ -24,7 +24,7 @@ from urllib.request import Request, urlopen
 PROGRAM = "rubens-kernel-update.py"
 REPOSITORY = "rubens-mt6895-mainline/rubens-distro"
 STORE = Path("/mnt/sysmod")
-TARGET = Path("/dev/sdc83")
+TARGET = Path("/dev/disk/by-partlabel/cust")
 RUN = Path("/run")
 EXITRD = RUN / "initramfs"
 LOCK = RUN / "lock/rubens-kernel-update.lock"
@@ -55,8 +55,14 @@ case "$1" in
   *) exec /bin/busybox poweroff -f ;;
 esac
 
-target=/dev/sdc83
-device=$(/bin/busybox cat /sys/class/block/sdc83/dev) || reboot_now
+# udev links may be gone by shutdown. Use the validated device number and
+# recheck its GPT label before opening the block device for writing.
+device=@CUST_DEVNUM@
+sys=/sys/dev/block/$device
+/bin/busybox grep -Fxq PARTNAME=cust "$sys/uevent" || reboot_now
+name=$(/bin/busybox sed -n 's/^DEVNAME=//p' "$sys/uevent")
+case "$name" in ''|*/*) reboot_now ;; esac
+target=/dev/$name
 if [ ! -b "$target" ] || [ ! -r /proc/self/mountinfo ] || [ ! -s /kernel.img ]; then
   log 'The target or staged image is unavailable. Skipping update.'
   reboot_now
@@ -357,6 +363,7 @@ def validate_target():
         raise UpdateError("The system store is not mounted from the expected partition.")
     if not os.access(STORE / INITRD_PATH, os.R_OK):
         raise UpdateError("The installed system store is missing its initramfs.")
+    return f"{os.major(device)}:{os.minor(device)}"
 
 
 def manifest_abi(manifest):
@@ -426,7 +433,7 @@ def publish_stage(stage):
 
 
 def prepare_update(source, asset, suffix, release_tag, choice):
-    validate_target()
+    cust_devnum = validate_target()
     with LOCK.open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -476,7 +483,7 @@ def prepare_update(source, asset, suffix, release_tag, choice):
             extract_busybox(STORE / INITRD_PATH, busybox)
             subprocess.run((busybox, "true"), check=True)
             shutdown = stage / "shutdown"
-            shutdown.write_text(SHUTDOWN, encoding="utf-8")
+            shutdown.write_text(SHUTDOWN.replace("@CUST_DEVNUM@", cust_devnum), encoding="utf-8")
             shutdown.chmod(0o755)
 
             publish_stage(stage)

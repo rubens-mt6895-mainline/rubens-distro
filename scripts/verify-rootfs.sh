@@ -138,7 +138,7 @@ initrd = Path("boot/initrd/initramfs/init_functions.sh").read_text().splitlines(
 assert f"start {start}" in initrd and f"end {end}" in initrd
 assert any(f"{addr.ip} netmask {addr.netmask} up" in line for line in initrd)
 PY_NETWORK
-grep -Fq 'rootfs_part=sdc86' boot/bootargs
+grep -Fq 'rootfs_part=PARTLABEL=userdata' boot/bootargs
 test -x rootfs/orbital-pkg/Orbital
 LC_ALL=C readelf -h rootfs/orbital-pkg/Orbital | grep 'Machine:.*AArch64'
 for node in rubens-power rubens-keypad rubens-touch; do

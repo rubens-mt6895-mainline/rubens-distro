@@ -28,6 +28,7 @@ extcat "boot/dtb/$dtb" | cmp - "$out/arch/arm64/boot/dts/mediatek/$dtb"
 extcat boot/initrd.cpio.gz | cmp - "$initrd"
 args=$(cat boot/bootargs)
 [[ " $args " == *' g_serial.enable=0 '* ]]
+[[ $(extcat boot/bootenv.txt) = "bootargs=$args" ]]
 extcat boot/extlinux/extlinux.conf > "$work/extlinux.conf"
 base=${BASE_BOOT_IMG:-boot/base/boot.img}
 if [[ -z ${BASE_BOOT_IMG:-} && ! -f $base ]]; then base=workspace/ref/k50-boot/base/boot.img; fi
@@ -42,8 +43,8 @@ stream = zlib.decompressobj(31)
 uboot = stream.decompress(boot[4096:4096+size])
 assert stream.eof and stream.unused_data.startswith(bytes.fromhex('d00dfeed'))
 entries = uboot.split(b'\0')
-for entry in ['bootdev=2:53', 'bootargs='+sys.argv[2], 'rubens_bootargs='+sys.argv[2]]:
-    assert entry.encode() in entries
+assert b'bootdev=2:53' in entries
+assert any(e.startswith(b'boot_efi=') and b'/boot/bootenv.txt' in e and b'env import -t' in e for e in entries)
 assert sorted(e for e in entries if re.match(rb'bootmenu_[0-9]+=', e)) == [
     b'bootmenu_0=Boot Linux from cust=run boot_linux',
     b'bootmenu_1=Enter USB fastboot=run fastboot',
@@ -177,10 +178,37 @@ mkdir "$work/udc"
 "${runner[@]}" "$work/initrd/bin/busybox" sh -ec '
     . "$1"
     cmdline="sysmod_part=sdc83 rootfs_part=sdc86 sysmod_part=/dev/sdc80 root=/dev/sdc87"
-    test "$(partition sysmod_part sdc83)" = /dev/sdc80
-    test "$(partition rootfs_part sdc86)" = /dev/sdc87
-    test "$(partition nvdata_part sdc13)" = /dev/sdc13
-' sh "$work/initrd/init_functions.sh"
+    test "$(partition_spec sysmod_part cust sdc83)" = sdc80
+    test "$(partition_spec rootfs_part userdata sdc86)" = sdc87
+    test "$(partition_spec nvdata_part nvdata sdc13)" = PARTLABEL=nvdata
+    cmdline="root=/dev/sdc86 rootfs_part=sdc86 sysmod_part=sdc83"
+    root=$(partition_spec rootfs_part userdata sdc86)
+    store=$(partition_spec sysmod_part cust sdc83)
+    SYS_CLASS_BLOCK=$2/sys
+    for disk in sdc sdb; do
+        for part in 86:userdata 83:cust 13:nvdata; do
+            node=$SYS_CLASS_BLOCK/$disk${part%:*}
+            mkdir -p "$node"
+            echo "${part%:*}" > "$node/partition"
+            echo "PARTNAME=${part#*:}" > "$node/uevent"
+        done
+        test "$(partition_node "$root")" = /dev/${disk}86
+        test "$(partition_node "$store")" = /dev/${disk}83
+        root_partition_writable /dev/${disk}86
+        if root_partition_writable /dev/${disk}13; then exit 1; fi
+        mv "$SYS_CLASS_BLOCK" "$2/previous-$disk"
+    done
+    mv "$2/previous-sdb" "$SYS_CLASS_BLOCK"
+    mv "$2/previous-sdc/sdc86" "$SYS_CLASS_BLOCK/"
+    rc=0
+    partition_node "$root" || rc=$?
+    test "$rc" = 2
+    if partition_node PARTLABEL=missing; then exit 1; fi
+    cmdline="rootfs_part=/dev/disk/by-partlabel/userdata"
+    test "$(partition_spec rootfs_part userdata sdc86)" = "$root"
+    cmdline="rootfs_part=../nvdata"
+    if partition_spec rootfs_part userdata sdc86; then exit 1; fi
+' sh "$work/initrd/init_functions.sh" "$work/partitions"
 # Exercise factory precedence, missing optional files, and binary-safe byte order
 # with synthetic handset data and the actual arm64 initrd shell.
 "${runner[@]}" "$work/initrd/bin/busybox" sh -ec '

@@ -19,27 +19,73 @@ start_rootfs_init() {
     exec switch_root "$@"
 }
 
-partition() {
-    value=$2
+# Resolve labels from kernel uevents: devtmpfs is up but udev is not.
+# Old U-Boot environments used the normal-boot sdc numbers for these four roles.
+partition_spec() (
+    set -f
+    value=PARTLABEL=$2
     for arg in $cmdline; do
         case "$arg" in
             "$1="*) value=${arg#*=} ;;
-            root=/dev/*) if [ "$1" = rootfs_part ]; then value=${arg#root=}; fi ;;
+            root=/dev/*|root=PARTLABEL=*) [ "$1" != rootfs_part ] || value=${arg#root=} ;;
         esac
     done
     value=${value#/dev/}
-    case "$value" in ''|*[!a-zA-Z0-9_-]*) echo "Invalid $1" >&2; return 1 ;; esac
-    echo "/dev/$value"
-}
+    case "$value" in
+        "$3") value=PARTLABEL=$2 ;;
+        disk/by-partlabel/*) value=PARTLABEL=${value#disk/by-partlabel/} ;;
+    esac
+    name=${value#PARTLABEL=}
+    case "$name" in ''|.|..|*[!a-zA-Z0-9_-]*) echo "rubens: invalid $1" >&2; return 1 ;; esac
+    echo "$value"
+)
 
-wait_for_block() {
+partition_node() (
+    set +f
+    spec=$1
+    sys=${SYS_CLASS_BLOCK:-/sys/class/block}
+    case "$spec" in
+        PARTLABEL=*)
+            name=${spec#PARTLABEL=}
+            found=
+            for entry in "$sys"/*/partition; do
+                [ -f "$entry" ] || continue
+                disk=${entry%/partition}
+                while IFS= read -r field; do
+                    [ "$field" = "PARTNAME=$name" ] || continue
+                    [ -z "$found" ] || { echo "rubens: ambiguous GPT label $name" >&2; return 2; }
+                    found=${disk##*/}
+                    break
+                done < "$disk/uevent"
+            done
+            [ -n "$found" ] || return 1 ;;
+        *)
+            [ -f "$sys/$spec/partition" ] || return 1
+            found=$spec ;;
+    esac
+    echo "/dev/$found"
+)
+
+wait_for_partition() (
     tries=0
-    until [ -b "$1" ]; do
+    while :; do
+        rc=0
+        node=$(partition_node "$1") || rc=$?
+        [ "$rc" -ne 2 ] || return 1
+        if [ "$rc" -eq 0 ] && [ -b "$node" ]; then echo "$node"; return; fi
         [ "$tries" -lt 30 ] || { echo "rubens: missing $1" >&2; return 1; }
         sleep 1
         tries=$((tries + 1))
     done
-}
+)
+
+root_partition_writable() (
+    label=$(sed -n 's/^PARTNAME=//p' "${SYS_CLASS_BLOCK:-/sys/class/block}/${1##*/}/uevent") || return 1
+    case "$label" in
+        ''|cust|persist|nvram|nvdata|modem|modem_*|md1img*|expdb|proinfo|nvcfg|protect1|protect2|otp)
+            echo "rubens: refusing writable root on $1 ($label)" >&2; return 1 ;;
+    esac
+)
 
 write_bt_addr() (
     # Use ash printf: this BusyBox's awk %c drops NUL bytes.
@@ -57,6 +103,7 @@ seed_nvdata() {
     nvdata_mounted=0
     mkdir -p /mnt/rubens-nvdata /run/rubens-nvdata
     chmod 700 /run/rubens-nvdata
+    [ -n "$nvdata" ] || return 0
     if mount -t ext4 -o ro,noload,nodev,nosuid,noexec "$nvdata" /mnt/rubens-nvdata; then
         nvdata_mounted=1
         write_bt_addr /mnt/rubens-nvdata/APCFG/APRDEB/BT_Addr /run/rubens-nvdata/BT_Addr ||
@@ -95,7 +142,6 @@ handoff_nvdata() {
 bind_sysmod() {
     dest=/newroot/mnt/sysmod
     mkdir -p "$dest"
-    wait_for_block "$store"
     mount -t ext4 -o ro,noload "$store" "$dest"
     mkdir -p /newroot/lib/firmware
     mount -o bind "$dest/lib/firmware" /newroot/lib/firmware

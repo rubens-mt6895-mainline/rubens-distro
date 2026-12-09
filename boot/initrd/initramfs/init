@@ -13,15 +13,20 @@ mount -t tmpfs -o mode=755 tmpfs /run
 incoming=$(dmesg -s 2097152 | sed -n 's/^.*RUBENS-LK-CMDLINE: //p' | sed -n '1p')
 printf '%s\n' "$incoming" > /run/rubens-loader-cmdline
 cmdline="$(cat /etc/rubens-bootargs) $(cat /proc/cmdline) $incoming"
-rootdev=$(partition rootfs_part sdc86)
-store=$(partition sysmod_part sdc83)
-nvdata=$(partition nvdata_part sdc13)
-expdb=$(partition expdb_part sdc11)
-[ "$rootdev" != "$store" ] && [ "$rootdev" != "$nvdata" ] && [ "$rootdev" != "$expdb" ] || exit 1
-
-# Permit globs for sysfs discovery after parsing the command line.
+# Accept legacy default arguments from an installed bootloader. Resolve actual
+# block names only after sysfs has discovered the partitions for this boot.
+rootspec=$(partition_spec rootfs_part userdata sdc86)
+storespec=$(partition_spec sysmod_part cust sdc83)
+nvspec=$(partition_spec nvdata_part nvdata sdc13)
+expspec=$(partition_spec expdb_part expdb sdc11)
 set +f
-wait_for_block "$rootdev"
+rootdev=$(wait_for_partition "$rootspec")
+store=$(wait_for_partition "$storespec")
+nvdata=$(partition_node "$nvspec") || { [ "$?" = 1 ] || exit 1; nvdata=; }
+expdb=$(partition_node "$expspec") || { [ "$?" = 1 ] || exit 1; expdb=; }
+[ "$rootdev" != "$store" ] && [ "$rootdev" != "$nvdata" ] && [ "$rootdev" != "$expdb" ] || exit 1
+root_partition_writable "$rootdev"
+echo "<6>rubens-init: root=$rootdev store=$store nvdata=$nvdata" >/dev/kmsg
 seed_nvdata
 # Preserve expdb's last crash until collection and the Rubens ipanic header
 # have been validated. Normal boot does not require a write to this partition.

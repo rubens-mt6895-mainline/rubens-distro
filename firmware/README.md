@@ -26,7 +26,7 @@ sudo journalctl -b -u rubens-vendor-firmware.service
 
 ## 手机校准数据（`nvdata`）
 
-- initrd 将 `nvdata_part`（默认 `/dev/sdc13`）以 `ro,noload,nodev,nosuid,noexec` 挂载到 `/mnt/rubens-nvdata`，并在 `switch_root` 后保留（[init_functions.sh](../boot/initrd/initramfs/init_functions.sh)）。
+- initrd 将 `nvdata_part`（默认 GPT 卷标 `nvdata`）以 `ro,noload,nodev,nosuid,noexec` 挂载到 `/mnt/rubens-nvdata`，并在 `switch_root` 后保留（[init_functions.sh](../boot/initrd/initramfs/init_functions.sh)）。
 - Wi-Fi 通过符号链接读取 `APCFG/APRDEB/WIFI`（及可选 `WIFI_CUSTOM`）；蓝牙将 `BT_Addr` 前 6 字节倒序写入 `/run/rubens-nvdata/BT_Addr`（目录 `0700`，文件 `0600`）。
 - 出厂文件缺失时，可将**同机**备份放至 userdata 的 `/etc/rubens/nvdata/`（沿用同名）；出厂文件有效时优先使用。
 
