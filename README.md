@@ -166,3 +166,17 @@ sudo /mnt/sysmod/glue/scripts/safe-reboot                  # Safe reboot through
 ## Building
 
 Refer to [docs/BUILDING.md](docs/BUILDING.md).
+
+## Reference
+
+Thanks to the following projects and materials:
+
+- vendor Android kernel (MT6895, LineageOS 23.0): https://github.com/ProjectRubens/android_kernel_xiaomi_mt6895
+- device tree for Redmi K50 (rubens): https://github.com/Redmi-K50/device_xiaomi_rubens , based on https://github.com/wbs306/device_xiaomi_xaga
+- kernel upstream for MT6895: https://github.com/MT6895-Mainline/linux
+
+### Other upstream dependencies
+
+- U-Boot: https://github.com/rubens-mt6895-mainline/u-boot (branch `rubens/bringup`)
+- Orbital (server panel): https://github.com/AthBe1337/Orbital
+- base system: Debian 13 (Trixie) arm64

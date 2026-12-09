@@ -5,5 +5,5 @@
 
 [submodule "linux"]
 	path = kernel/linux
-	url = https://github.com/57UU/linux-rubens.git
+	url = https://github.com/rubens-mt6895-mainline/linux
 	branch = port/rubens-clean
