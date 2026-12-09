@@ -100,6 +100,10 @@ def main():
             names = [origin for _, src, _, origin in inventory if PACKAGED.get(src, src) == "debian"]
             sources["debian"] = debian_blobs(args.extract, names, args.raw, Path(tmp))
         for digest, source, name, origin in inventory:
+            if source == "vcp":
+                if args.stage:
+                    vendor_links[name] = Path("/run/rubens-vcp.img")
+                continue
             if source == "vendor":
                 if args.stage:
                     vendor_links[name] = Path("/run/rubens-vendor/firmware") / origin

@@ -12,3 +12,4 @@ af7dbfa642283d626fa0bcabf60a8c797c411f278ecebf7245963e1f69c4630b	st-touch	st_fts
 be9a0542167fb99e24a631975d670b133788ec6ed45dd7caeb2da00550c27201	st-touch	stm_fts_production_limits.csv	stm_fts_production_limits.csv
 1accac25ce2e137b219c7ecf5a897ff08e5472a0d5c26855bf92929cf36508e5	vendor	tfa98xx.cnt	tfa98xx.cnt
 ca0f874643e17f49e66c0b1232240138d3d1d5abc9c78cd8efea2d6041970360	vendor	wifi.cfg	wifi.cfg
+-	vcp	mediatek/mt6895/vcp.img	vcp.img

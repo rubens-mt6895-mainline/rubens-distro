@@ -11,10 +11,10 @@
 | `wireless-regdb/regulatory.db` | 无线监管数据库 | K50 Debian 参考镜像 `wireless-regdb` |
 | `wireless-regdb/regulatory.db.p7s` | 数据库签名（需与 `regulatory.db` 成对更新） | 同上 |
 
-## 运行时从原厂 `vendor` 挂载
+## 运行时从原厂分区获取
 
-- 包含联发科 Wi-Fi / 蓝牙 / 连接子系统（7 份）、Mali GPU、AW8697 振动波形、TFA9874 功放参数共 10 项。
-- 开机由 `rubens-vendor-firmware.service`（[挂载脚本](../glue/scripts/rubens-vendor-firmware)）读取当前槽位（引导参数或 UFS 启动区 `1`/`2`），通过 `dm-linear` 将 `super` 中的 `vendor_a`/`vendor_b` 只读挂载到 `/run/rubens-vendor`（需内核支持 dm 与 EROFS LZ4）。
+- **`vendor_a`/`vendor_b`（挂载）**：包含联发科 Wi-Fi / 蓝牙 / 连接子系统（7 份）、Mali GPU、AW8697 振动波形、TFA9874 功放参数共 10 项。开机由 `rubens-vendor-firmware.service`（[挂载脚本](../glue/scripts/rubens-vendor-firmware)）读取当前槽位，通过 `dm-linear` 将 `super` 中的 `vendor_a`/`vendor_b` 只读挂载到 `/run/rubens-vendor`（需内核支持 dm 与 EROFS LZ4）。
+- **`vcp_a`/`vcp_b`（只读读取）**：`vcp.img` 位于独立的裸分区（非文件系统，无法直接挂载），`rubens-vendor-firmware` 在开机时从当前槽位的 `vcp_a`/`vcp_b` 只读提取到 `/run/rubens-vcp.img` 供符号链接使用。
 - 检测到待处理 Android OTA 快照或挂载失败时直接报错并保留原槽位。
 
 ```sh

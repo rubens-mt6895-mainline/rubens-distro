@@ -92,6 +92,10 @@ check_firmware_link() {
         grep -F "Fast link dest: \"$target\""
 }
 while read -r hash source name origin; do
+    if [[ $source == vcp ]]; then
+        check_firmware_link "$name" "/run/rubens-vcp.img"
+        continue
+    fi
     if [[ $source == vendor ]]; then
         check_firmware_link "$name" "/run/rubens-vendor/firmware/$origin"
         continue

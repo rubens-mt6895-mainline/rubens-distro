@@ -138,8 +138,42 @@ def mapped_device():
     return Path("/dev") / name
 
 
+def stage_vcp_firmware(suffix):
+    """Copy the active slot's MTK VCP container read-only into /run/rubens-vcp.img."""
+    dest = Path("/run/rubens-vcp.img")
+    if dest.exists():
+        return
+    names = (b"tinysys-vcp-RV55_A", b"cert1", b"cert2",
+             b"tinysys-vcp-RV55_A_dram", b"cert1", b"cert2")
+    part = Path("/dev") / partition(f"vcp_{suffix}").name
+    chunks = []
+    with part.open("rb", buffering=0) as f:
+        for expected in names:
+            hdr = f.read(512)
+            if len(hdr) != 512:
+                raise ValueError(f"truncated VCP header in {part}")
+            magic, size = struct.unpack_from("<II", hdr, 0)
+            ext, hdr_size = struct.unpack_from("<II", hdr, 48)
+            align, size_hi = struct.unpack_from("<II", hdr, 68)
+            raw_name = hdr[8:40].split(b"\0", 1)[0]
+            if (magic != 0x58881688 or ext != 0x58891689 or hdr_size != 512
+                    or align != 16 or size_hi or raw_name != expected or not size):
+                raise ValueError(f"invalid VCP section {raw_name!r} in {part}")
+            payload = (size + 15) & ~15
+            data = f.read(payload)
+            if len(data) != payload:
+                raise ValueError(f"truncated VCP payload in {part}")
+            chunks.append(hdr)
+            chunks.append(data)
+    tmp = Path("/run/.rubens-vcp.img.tmp")
+    tmp.write_bytes(b"".join(chunks))
+    tmp.chmod(0o644)
+    tmp.replace(dest)
+
+
 def main():
     suffix = boot_slot()
+    stage_vcp_firmware(suffix)
     super_part = partition("super")
     physical = (super_part / "dev").read_text().strip()
     capacity = int((super_part / "size").read_text()) * SECTOR

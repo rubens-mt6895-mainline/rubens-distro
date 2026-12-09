@@ -30,7 +30,8 @@ docs/       相关文档（主机环境与 rootfs 配置说明）
 | 原厂分区 | 用途 |
 | --- | --- |
 | `super`（`vendor_a` / `vendor_b`） | `rubens-vendor-firmware.service` 只读挂载，提供 Wi-Fi / 蓝牙 / 连接子系统、GPU、振动、功放等原厂固件（[固件说明](firmware/README.md)） |
-| `nvdata`（`/dev/sdc13`） | initrd 挂载，提供出厂 Wi-Fi 校准与蓝牙 MAC 地址 |
+| `vcp_a` / `vcp_b` | `rubens-vendor-firmware.service` 只读读取，提供 VCP 视频编解码固件 |
+| `nvdata`（`/dev/sdc13`） | initrd 只读挂载，提供出厂 Wi-Fi 校准与蓝牙 MAC 地址 |
 
 
 > [!WARNING]
@@ -107,7 +108,7 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 | Earpiece | Untested | No UCM2 profile |
 | Headphone | Untested | UCM2 & PipeWire sink present |
 | Haptics | Working | |
-| Microphone | Broken | |
+| Microphone | Working | |
 | Bluetooth | Working | |
 | Wi-Fi | Working | |
 | Modem | Untested | No `/dev/wwan*` or `/dev/ccci*` |
@@ -116,9 +117,9 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 | Camera | Partial | `cam_cap` registers `/dev/video0..3` (IMX582/IMX596/S5K4H7/GC02M1); sensor power/MCLK/init pending |
 | Fingerprint | Partial | `goodix_fp` transport ready (`/dev/goodix_fp` present; no userspace matching) |
 | SIM tray | Working | |
-| Video decode | Untested | VCP disabled in kernel config |
-| Video encode | Untested | VCP disabled in kernel config |
-| Sleep | Untested | `s2idle` only; suspend targets masked by glue |
+| Video decode | Working | |
+| Video encode | Working | |
+| Sleep | Broken | |
 
 ### Sensors
 
@@ -167,4 +168,4 @@ sudo /mnt/sysmod/glue/scripts/safe-reboot                  # sync 后通过 syst
 
 ## Building
 
-构建说明已移至 [docs/BUILDING.md](docs/BUILDING.md)。
+refer to [docs/BUILDING.md](docs/BUILDING.md)。
