@@ -7,3 +7,11 @@
 	path = kernel/linux
 	url = https://github.com/rubens-mt6895-mainline/linux
 	branch = port/rubens-clean
+[submodule "k50-isee"]
+	path = src/rubens-isee
+	url = https://github.com/rubens-mt6895-mainline/k50-isee.git
+	branch = main
+[submodule "k50-fingerprint"]
+	path = src/rubens-fpc
+	url = https://github.com/rubens-mt6895-mainline/k50-fingerprint.git
+	branch = main

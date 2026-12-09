@@ -1,0 +1,7 @@
+dir.vendor = /vendor/bin
+dir.vendor = /system/bin
+dir.vendor = /apex/com.android.runtime/bin
+
+[vendor]
+namespace.default.isolated = false
+namespace.default.search.paths = /apex/com.android.runtime/${LIB}/bionic:/vendor/${LIB}:/system/${LIB}

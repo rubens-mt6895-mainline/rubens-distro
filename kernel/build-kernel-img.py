@@ -8,6 +8,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 DISTRO = Path(__file__).resolve().parents[1]
@@ -156,6 +157,26 @@ def stage_modules(stage, kernel):
         if not magic or magic[0] != release:
             raise ValueError(f"{module}: expected vermagic for {release}")
         install(module, dest / "kernel" / module.relative_to(kernel))
+    scratch = Path(os.environ.get("SCRATCH", DISTRO / "workspace/build")).resolve()
+    external = [(DISTRO / "src/rubens-isee", "isee"), (DISTRO / "src/rubens-fpc", "rubens_fpc")]
+    if not any(line in ("CONFIG_INPUT_UINPUT=y", "CONFIG_INPUT_UINPUT=m") for line in config):
+        # Use the matching input core for the HAL's navigation input device.
+        tree = scratch / "rubens-uinput-source"
+        source = tree / "misc"
+        source.mkdir(parents=True, exist_ok=True)
+        ksrc = (kernel / "source").resolve() / "drivers/input"
+        shutil.copyfile(ksrc / "misc/uinput.c", source / "uinput.c")
+        shutil.copyfile(ksrc / "input-compat.h", tree / "input-compat.h")
+        (source / "Kbuild").write_text("obj-m := uinput.o\n")
+        external.append((source, "uinput"))
+    for source, name in external:
+        out = scratch / f"rubens-{name}-module"
+        run("make", "-s", "-C", kernel, "ARCH=arm64", "LLVM=1",
+            f"M={source}", f"MO={out}", "modules")
+        module = out / f"{name}.ko"
+        if subprocess.check_output(["modinfo", "-F", "vermagic", module], text=True).split()[0] != release:
+            raise ValueError(f"{module} does not match the prepared kernel")
+        install(module, dest / "extra" / module.name)
     for name in ("modules.builtin", "modules.builtin.modinfo"):
         if (kernel / name).is_file():
             install(kernel / name, dest / name)
@@ -195,8 +216,14 @@ def main():
         run(sys.executable, DISTRO / "firmware/curate.py", "--stage", stage / "lib/firmware")
         glue = stage / "glue"
         shutil.copytree(DISTRO / "glue", glue, symlinks=True)
+        shutil.copytree(DISTRO / "src/rubens-fpc/glue", glue, symlinks=True, dirs_exist_ok=True)
         for keyfile in glue.glob("run/NetworkManager/system-connections/*.nmconnection"):
             keyfile.chmod(0o600)
+        runtime = scratch / "rubens-bionic.tar.xz"
+        if not runtime.is_file():
+            runtime = DISTRO / "bionic/rubens-android14.tar.xz"
+        with tarfile.open(runtime) as archive_file:
+            archive_file.extractall(stage / "bionic", filter="data")
         stage_modules(stage, kernel)
         write_glue_manifest(glue)
         img = Path(export) / out.name

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Invoked by ./build.sh bionic in a private mount namespace.
+set -euo pipefail
+export LC_ALL=C
+here=$(dirname "$(realpath "$0")")
+image=$(realpath -e "${1:?expected stock super.img}")
+scratch=$(realpath -e "${2:?expected build directory}")
+work=$(mktemp -d "$scratch/bionic.XXXXXXXX")
+cleanup() {
+    local dir
+    for dir in vndk runtime ext system; do
+        if mountpoint -q "$work/$dir"; then umount "$work/$dir" || return; fi
+    done
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+cd "$work"
+if [[ $(od -An -N4 -tx1 "$image" | tr -d ' \n') == 3aff26ed ]]; then
+    simg2img "$image" super.raw
+    image=$work/super.raw
+fi
+lpunpack -p system_a -p system_ext_a "$image" .
+mkdir system ext runtime vndk
+mount -t erofs -o ro,nodev,nosuid,noexec,loop system_a.img system
+mount -t erofs -o ro,nodev,nosuid,noexec,loop system_ext_a.img ext
+
+apex() {
+    local archive=$1 target=$2
+    unzip -p "$archive" apex_payload.img > "$target.img"
+    mount -t ext4 -o ro,noload,nodev,nosuid,noexec,loop "$target.img" "$target"
+}
+apex system/system/apex/com.android.runtime.apex runtime
+apex ext/apex/com.android.vndk.v31.apex vndk
+
+mkdir -p tree/{system/bin,vendor,data,dev,proc,linkerconfig,apex/com.android.runtime/bin}
+install -m644 "$here/ld.config.txt" tree/linkerconfig/ld.config.txt
+for linker in linker linker64; do
+    install -m755 "runtime/bin/$linker" "tree/apex/com.android.runtime/bin/$linker"
+    ln -s "../../apex/com.android.runtime/bin/$linker" "tree/system/bin/$linker"
+done
+
+# Keep the platform DT_NEEDED closure. Device-specific libraries stay on vendor.
+for abi in lib lib64; do
+    mkdir -p "tree/system/$abi" "tree/apex/com.android.runtime/$abi/bionic"
+    pending=(libc.so libdl.so libdl_android.so libm.so libcutils.so libc++.so liblog.so libhardware.so libhardware_legacy.so)
+    declare -A seen=()
+    while (( ${#pending[@]} )); do
+        name=${pending[-1]}
+        unset 'pending[-1]'
+        [[ ${seen[$name]:-} ]] && continue
+        seen[$name]=1
+        dest="tree/system/$abi"
+        if [[ -f runtime/$abi/bionic/$name ]]; then
+            source="runtime/$abi/bionic/$name"
+            dest="tree/apex/com.android.runtime/$abi/bionic"
+        elif [[ -f vndk/$abi/$name ]]; then
+            source="vndk/$abi/$name"
+        else
+            source="system/system/$abi/$name"
+        fi
+        [[ ! -L $source && -f $source ]] || { echo "Missing regular platform library $abi/$name" >&2; exit 1; }
+        install -m644 "$source" "$dest/$name"
+        deps=$(readelf -Wd "$source")
+        while read -r dep; do
+            [[ -z $dep ]] || pending+=("$dep")
+        done < <(sed -n 's/.*(NEEDED).*\[\([^]]*\)\].*/\1/p' <<<"$deps")
+    done
+    unset seen
+done
+install -Dm644 system/system/etc/NOTICE.xml.gz tree/system/etc/NOTICE.xml.gz
+for pkg in system/system/apex/com.android.runtime.apex ext/apex/com.android.vndk.v31.apex; do
+    if unzip -Z1 "$pkg" | grep -Fx 'assets/NOTICE.html.gz' >/dev/null; then
+        unzip -p "$pkg" assets/NOTICE.html.gz > "tree/system/etc/$(basename "$pkg" .apex)-NOTICE.html.gz"
+    fi
+done
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C tree -cJf runtime.tar.xz .
+chmod 644 runtime.tar.xz
+mv -f runtime.tar.xz "$scratch/rubens-bionic.tar.xz"

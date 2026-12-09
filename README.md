@@ -2,7 +2,7 @@
 
 Linux distribution project for the Xiaomi Redmi K50 (`rubens`, MT6895): build the boot image, the system image and a Debian 13 (Trixie) arm64 root filesystem.
 
-- After the first clone, initialize the submodules first: `git submodule update --init`
+- After the first clone, initialize the submodules first: `git submodule update --init --recursive`
 
 ```text
 boot/       U-Boot packing script
@@ -114,7 +114,7 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 | GPS/GNSS | Untested | `conninfra` `GPS=[0]`, no `/dev/gnss*` |
 | IR TX | Working | |
 | Camera | Partial | `cam_cap` registers `/dev/video0..3` (IMX582/IMX596/S5K4H7/GC02M1); sensor power/MCLK/init pending |
-| Fingerprint | Partial | `goodix_fp` transport ready (`/dev/goodix_fp` present; no userspace matching) |
+| Fingerprint | FPC1542 L11 | fprintd discovers the hardware through the stock FPC HAL and ISEE. [Enrollment and validation](https://github.com/rubens-mt6895-mainline/k50-fingerprint#enrollment) |
 | SIM tray | Working | |
 | Video decode | Working | |
 | Video encode | Working | |

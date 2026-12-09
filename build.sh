@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 usage() {
-    echo 'Usage: ./build.sh [--tmp|--no-tmp] {initrd|boot|kernel|rootfs-gnome|rootfs-server|all|clean}'
+    echo 'Usage: ./build.sh [--tmp|--no-tmp] {bionic|initrd|boot|kernel|sysmod|rootfs-gnome|rootfs-server|all|clean}'
+    echo 'The bionic target reads the Android 14 factory super.img from RUBENS_STOCK_SUPER.'
     echo 'Rootfs builds use /tmp by default. --no-tmp retains the trees under SCRATCH/rootfs.'
 }
 target=
@@ -11,7 +12,7 @@ for arg in "$@"; do
         --tmp) use_tmp=1 ;;
         --no-tmp) use_tmp=0 ;;
         --help|-h|help) usage; exit 0 ;;
-        initrd|boot|kernel|sysmod|rootfs-gnome|rootfs-server|all|clean)
+        bionic|initrd|boot|kernel|sysmod|rootfs-gnome|rootfs-server|all|clean)
             [[ -z $target ]] || { usage >&2; exit 2; }
             target=$arg ;;
         *) usage >&2; exit 2 ;;
@@ -128,6 +129,9 @@ cmd_clean() {
 }
 fix_owner "$OUT_DIR" "$SCRATCH" "$TMPDIR"
 case $target in
+    bionic)
+        as_root unshare --mount --propagation private -- "$DISTRO/bionic/prepare-runtime" \
+            "${RUBENS_STOCK_SUPER:?set to the Rubens OS2 Android 14 stock super.img}" "$SCRATCH" ;;
     initrd) cmd_initrd ;;
     boot) cmd_boot ;;
     kernel|sysmod) cmd_kernel ;;
