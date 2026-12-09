@@ -90,47 +90,47 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 
 ## Status
 
-| Components   | Status   | Note                                                                                               |
-| ------------ | -------- | -------------------------------------------------------------------------------------------------- |
-| CPU          | Working  |                                                                                                    |
-| GPU          | Working  |                                                                                                    |
-| UFS          | Working  |                                                                                                    |
-| Display      | Working  |                                                                                                    |
-| Backlight    | Working  |                                                                                                    |
-| USB/USB-C    | Working  | PD 9V/3A                                                                                           |
-| Thermal      | Working  |                                                                                                    |
-| Touchscreen  | Working  |                                                                                                    |
-| Buttons      | Working  |                                                                                                    |
-| Battery      | Working  |                                                                                                    |
-| Flash LED    | Working  |                                                                                                    |
-| Speaker      | Working  |                                                                                                    |
-| Earpiece     | Working  |                                                                                                    |
-| Headphone    | Untested | UCM2 & PipeWire sink present                                                                       |
-| Haptics      | Working  |                                                                                                    |
-| Microphone   | Working  |                                                                                                    |
-| Bluetooth    | Working  |                                                                                                    |
-| Wi-Fi        | Working  |                                                                                                    |
-| Modem        | Untested | No `/dev/wwan*` or `/dev/ccci*`                                                                    |
-| GPS/GNSS     | Untested | `conninfra` `GPS=[0]`, no `/dev/gnss*`                                                             |
-| IR TX        | Working  |                                                                                                    |
-| Camera       | Partial  | `cam_cap` registers `/dev/video0..3` (IMX582/IMX596/S5K4H7/GC02M1); sensor power/MCLK/init pending |
-| Fingerprint  | Partial  | `goodix_fp` transport ready (`/dev/goodix_fp` present; no userspace matching)                      |
-| SIM tray     | Working  |                                                                                                    |
-| Video decode | Working  |                                                                                                    |
-| Video encode | Working  |                                                                                                    |
-| Sleep        | Broken   |                                                                                                    |
+| Components | Status | Note |
+| --- | --- | --- |
+| CPU | Working | |
+| GPU | Working | |
+| UFS | Working | |
+| Display | Working | |
+| Backlight | Working | |
+| USB/USB-C | Working | PD 9V/3A |
+| Thermal | Working | |
+| Touchscreen | Working | |
+| Buttons | Working | |
+| Battery | Working | |
+| Flash LED | Working | |
+| Speaker | Working | |
+| Earpiece | Working | |
+| Headphone | Working | |
+| Haptics | Working | |
+| Microphone | Working | |
+| Bluetooth | Working | |
+| Wi-Fi | Working | |
+| Modem | Untested | No `/dev/wwan*` or `/dev/ccci*` |
+| GPS/GNSS | Untested | `conninfra` `GPS=[0]`, no `/dev/gnss*` |
+| IR TX | Working | |
+| Camera | Partial | `cam_cap` registers `/dev/video0..3` (IMX582/IMX596/S5K4H7/GC02M1); sensor power/MCLK/init pending |
+| Fingerprint | Partial | `goodix_fp` transport ready (`/dev/goodix_fp` present; no userspace matching) |
+| SIM tray | Working | |
+| Video decode | Working | |
+| Video encode | Working | |
+| Sleep | Broken | |
 
 ### Sensors
 
-| Sensor        | Status         |
-| ------------- | -------------- |
-| Accelerometer | Working        |
-| Gyroscope     | Working        |
-| Magnetometer  | Working        |
-| Compass       | Working        |
-| Ambient light | Working        |
-| Step counter  | Working        |
-| Proximity     | No IIO channel |
+| Sensor | Status |
+| --- | --- |
+| Accelerometer | Working |
+| Gyroscope | Working |
+| Magnetometer | Working |
+| Compass | Working |
+| Ambient light | Working |
+| Step counter | Working |
+| Proximity | No IIO channel |
 
 ## Switching Between Orbital and GNOME
 
