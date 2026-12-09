@@ -17,20 +17,20 @@ docs/       相关文档（主机环境与 rootfs 配置说明）
 
 ## 分区与镜像格式
 
-| fastboot 分区名 | Linux 设备节点 | 产物与格式 |
+| fastboot 分区名 | Linux 设备节点 | 产物 |
 | --- | --- | --- |
-| `boot`（当前活动槽） | A 槽：`/dev/sdc43`；B 槽：`/dev/sdc72` | `build/boot.img`，Android v4 启动镜像格式封装的 U-Boot |
-| `cust` | `/dev/sdc83` | `build/kernel-<version>.img`，ext4（卷标 `rubens_sysmod`，容量 2 GiB） |
-| `userdata` | `/dev/sdc86` | `build/debian-trixie-rubens-<flavor>-<TAG>.simg`，F2FS 稀疏镜像（卷标 `rootfs`） |
+| `boot` | A 槽：`/dev/sdc43`；B 槽：`/dev/sdc72` | `build/boot.img`，U-Boot |
+| `cust` | `/dev/sdc83` | `build/kernel-<version>.img` |
+| `userdata` | `/dev/sdc86` | `build/debian-trixie-rubens-<flavor>-<TAG>.simg` |
 
 ### 依赖的原厂分区
 
-系统运行时会**只读**依赖以下原厂分区（需保留原厂数据，不可格式化或删除）：
+系统运行时会**只读**依赖以下原厂分区（需保留原厂数据）：
 
 | 原厂分区 | 用途 |
 | --- | --- |
-| `super`（`vendor_a` / `vendor_b`） | 开机由 `rubens-vendor-firmware.service` 通过 `dm-linear` 只读挂载到 `/run/rubens-vendor`，提供 Wi-Fi / 蓝牙 / 连接子系统、GPU、振动、功放等原厂固件（[固件说明](firmware/README.md)） |
-| `nvdata`（`/dev/sdc13`） | initrd 以 `ro,noload` 挂载到 `/mnt/rubens-nvdata`，提供出厂 Wi-Fi 校准与蓝牙 MAC 地址 |
+| `super`（`vendor_a` / `vendor_b`） | `rubens-vendor-firmware.service` 只读挂载，提供 Wi-Fi / 蓝牙 / 连接子系统、GPU、振动、功放等原厂固件（[固件说明](firmware/README.md)） |
+| `nvdata`（`/dev/sdc13`） | initrd 挂载，提供出厂 Wi-Fi 校准与蓝牙 MAC 地址 |
 
 
 > [!WARNING]
@@ -41,7 +41,7 @@ docs/       相关文档（主机环境与 rootfs 配置说明）
 
 ## 刷机指南
 
-以下命令适用于已解锁 Bootloader 的 Redmi K50。提供 **GNOME**（默认通过 GDM 自动登录桌面，也内置 Orbital）和 **Server**（开机直接进入 Orbital）两种根文件系统。
+以下命令适用于已解锁 Bootloader 的 Redmi K50。提供 **GNOME**（默认通过 GDM 自动登录桌面，也内置 Orbital）和 **Server**（开机直接进入 Orbital）两种rootfs。
 
 ### Step 1：通过原厂 LK fastboot 刷入 `boot` 与 `userdata`
 
@@ -58,11 +58,11 @@ fastboot reboot
 在手机的 U-Boot 菜单中（音量键选择、电源键确认）选择 **Enter USB fastboot**。
 
 ```sh
-fastboot -S 64M flash cust build/kernel-0.1+.img
+fastboot flash cust build/kernel-0.1+.img
 fastboot reboot
 ```
 
-### Step 3：启动与连接
+### Extra Content
 
 在 U-Boot 菜单选择 **Boot Linux from cust**（或等待倒计时自动启动）。
 
@@ -85,7 +85,7 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py
 sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 ```
 
-更新器会校验目标分区为物理 `cust` 分区并暂存镜像，在系统关机时完成写入。
+更新器会校验并暂存镜像，在系统关机时完成写入。
 
 ## Status
 
@@ -192,7 +192,7 @@ export TAG=local
 - `./build.sh rootfs-server --no-tmp`：不使用 `/tmp`，将组装好的 rootfs 保留在 `workspace/build/rootfs/` 供检查。
 - `./build.sh clean`：清理中间构建目录与 `build/` 下的发布产物（保留固件、基础系统、`workspace/build/linux-mt6895/`、日志等）。
 
-`sysmod` 版本号由 `CHANGELOG.md` 中最新的数字版本标题与 `Unreleased` 条目自动计算；U-Boot 默认从 SCSI `2:53`（GPT 第 83 分区 `cust`）读取 extlinux 配置。更多技术细节见 [启动流程](boot/README.md) · [设备服务与参考镜像核查记录](glue/README.md)。
+`sysmod` 版本号由 `CHANGELOG.md` 中最新的数字版本标题与 `Unreleased` 条目自动计算；U-Boot 默认从 `cust` 读取 extlinux 配置。更多技术细节见 [启动流程](boot/README.md) · [设备服务与参考镜像核查记录](glue/README.md)。
 
 ### 构建后校验
 
