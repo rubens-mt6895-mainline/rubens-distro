@@ -102,10 +102,10 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 | Thermal | Working | |
 | Touchscreen | Working | |
 | Buttons | Working | |
-| Battery | Partial | no native `charge_control` threshold |
+| Battery | Working | |
 | Flash LED | Working | |
 | Speaker | Working | |
-| Earpiece | Untested | No UCM2 profile |
+| Earpiece | Working | |
 | Headphone | Untested | UCM2 & PipeWire sink present |
 | Haptics | Working | |
 | Microphone | Working | |
@@ -130,7 +130,7 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 | Magnetometer | Working |
 | Compass | Working |
 | Ambient light | Working |
-| Step counter | Partial (IIO node present, read times out) |
+| Step counter | Working |
 | Proximity | No IIO channel |
 
 ## 切换 Orbital 与 GNOME
@@ -164,7 +164,7 @@ sudo /mnt/sysmod/glue/scripts/rubens-screen on|off|toggle|status # 控制 L11A �
 sudo /mnt/sysmod/glue/scripts/safe-reboot                  # sync 后通过 systemd 安全重启（确保触发暂存的内核更新）
 ```
 
-> 充电上限控制脚本 `k50-charge-limit` 由 udev 电源事件触发，默认关闭，可在 `/etc/default/k50-charge-limit` 中设置。
+
 
 ## Building
 
