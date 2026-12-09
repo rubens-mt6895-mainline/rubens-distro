@@ -46,24 +46,25 @@ docs/       相关文档（主机环境与 rootfs 配置说明）
 
 *：orbital是一个轻量的服务器面板 https://github.com/AthBe1337/Orbital
 
-### Step 1：通过原厂 fastboot 刷入 `boot` 与 `userdata`
+### Step 1：通过原厂 fastboot 刷入 `boot`、`userdata` 与 `cust`
 
-进入**原厂 fastboot**，确认机型为 `rubens` ，`fastboot flash boot` 会写入当前活动boot槽位：
+进入**原厂 fastboot**，确认机型为 `rubens` ，`fastboot flash boot` 会写入当前活动boot槽位；`cust` 也可直接在原厂 fastboot 中刷入：
 
 ```sh
-fastboot flash boot build/boot.img
-fastboot flash userdata build/debian-trixie-rubens-server-<YYYYMMDD>.simg
+fastboot flash boot boot.img
+fastboot flash userdata debian-trixie-rubens-server-<YYYYMMDD>.simg
+fastboot flash cust kernel-0.1+.img
 fastboot reboot
 ```
 
-### Step 2：通过 U-Boot fastboot 刷入 `cust`
+**为什么把内核放在 `cust`**：`cust`（`/dev/sdc83`，2 GiB，ext4，启动后只读挂载到 `/mnt/sysmod`）是我们唯一能随意改写、又不会动到原厂数据和根文件系统的分区。
 
-开机，会先进入 U-Boot 菜单。在菜单中（音量键选择、电源键确认）选择 **Enter USB fastboot**。
+- `boot` 是原厂固定格式的启动镜像：打包时必须保留原镜像 4 KiB 头部和内核段之后的全部字节，能替换的内核段只有约 19 MB，装不下约 110 MB 的 sysmod（内核 + 模块 + initrd + 固件 + 设备服务）。
+- `userdata` 本身就是根文件系统，重刷会清空全部数据。
+- `super`/`vendor`、`vcp`、`nvdata` 是运行时只读依赖的原厂固件；`persist`、`nvram`、`modem`、`expdb` 是严禁写入的出厂校准/基带分区。
+- `cust` 没有 A/B 槽，手机上的 Linux 可以在关机时直接写入，所以升级内核、驱动和设备服务不用重刷 rootfs，也不会碰 U-Boot。
 
-```sh
-fastboot flash cust build/kernel-0.1+.img
-fastboot reboot
-```
+*:
 
 ### Extra Content
 

@@ -130,6 +130,7 @@ def stage_boot(stage, kernel, initrd, version):
         raise ValueError("invalid bootargs or extlinux template")
     (boot / "extlinux").mkdir()
     (boot / "extlinux/extlinux.conf").write_text(template.replace("@BOOTARGS@", args))
+    (boot / "bootenv.txt").write_text(f"bootargs={args}\n")
 
 
 def stage_modules(stage, kernel):
