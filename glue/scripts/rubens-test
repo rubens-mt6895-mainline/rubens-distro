@@ -24,7 +24,14 @@ check 'ALSA card' test -r /proc/asound/card0/id
 check 'ALSA capture PCM' test -c /dev/snd/pcmC0D1c
 check 'Audio clock (MT6685)' test -e /sys/bus/platform/devices/mt6685-audclk/driver
 check 'Flash LED' test -d /sys/class/leds/white:flash
-check 'Fingerprint transport' test -c /dev/goodix_fp
+fingerprint_transport() {
+    if [ -r /sys/bus/platform/devices/fingerprint/hwid ]; then
+        grep -qix 0x1e22 /sys/bus/platform/devices/fingerprint/hwid && test -c /dev/teei_fp
+    else
+        test -c /dev/goodix_fp
+    fi
+}
+check 'Fingerprint transport' fingerprint_transport
 check 'SIM tray status' test -r /sys/devices/platform/simtray/status
 check 'Haptics input' grep -qx awinic_haptic /sys/class/input/input*/name
 check 'SoC thermal zones' test -r /sys/class/thermal/thermal_zone1/temp

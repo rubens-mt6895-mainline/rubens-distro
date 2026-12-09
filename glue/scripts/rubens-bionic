@@ -60,6 +60,16 @@ exec unshare --mount --propagation private --pid --fork --kill-child -- sh -eu -
     else
         set -- "/vendor/bin/$program" "$@"
     fi
-    exec env -i ANDROID_ROOT=/system ANDROID_DATA=/data \
+    set -- env -i ANDROID_ROOT=/system ANDROID_DATA=/data \
         /usr/sbin/chroot --userspec=65534:65534 --groups=65534 "$root" "$@"
+    if [ "$mode" = tee-service ]; then
+        # PID 1 ignores an unhandled SIGTERM. Keep the shell as namespace
+        # init so systemd can terminate the daemon in its service cgroup.
+        "$@" &
+        rc=0
+        wait "$!" || rc=$?
+        [ "$rc" -ne 143 ] || exit 0
+        exit "$rc"
+    fi
+    exec "$@"
 ' rubens-bionic "$root" "$vendor" "$linker" "$mode" "$program" "$@"
