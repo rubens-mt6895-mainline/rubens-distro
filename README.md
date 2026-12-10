@@ -72,6 +72,7 @@ fastboot reboot
 - `sudo reboot bootloader` 则进入原厂 fastboot。
 - USB 以太网使用 CDC NCM，手机端 `172.16.42.1`，主机端 `172.16.42.2`。
 - 默认用户名 `rubens`，密码 `1234`。
+- if you want to enable KVM, refer to [ENABLE_KVM.md](docs/ENABLE_KVM.md)
 
 ## 系统更新（Update）
 
