@@ -119,8 +119,7 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 | KVM  | Working | refer to [ENABLE_KVM.md](docs/ENABLE_KVM.md) |
 | Fingerprint | Working | |
 | SIM tray | Working | |
-| Video decode | Working | |
-| Video encode | Working | |
+| Video codec | Working |  V4L2 and VCP |
 | Sleep | Broken | |
 
 ### Sensors
