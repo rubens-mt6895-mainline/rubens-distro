@@ -116,6 +116,7 @@ sudo /mnt/sysmod/glue/scripts/rubens-kernel-update.py -f kernel-<version>.tar.xz
 | IR TX | Working | |
 | Camera | Partial | `cam_cap` registers `/dev/video0..3` (IMX582/IMX596/S5K4H7/GC02M1); sensor power/MCLK/init pending |
 | TEE  | Working | Microtrust ISEE |
+| KVM  | Working | refer to [ENABLE_KVM.md](docs/ENABLE_KVM.md) |
 | Fingerprint | Working | |
 | SIM tray | Working | |
 | Video decode | Working | |
