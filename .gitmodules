@@ -11,3 +11,7 @@
 	path = src/rubens-fpc
 	url = https://github.com/rubens-mt6895-mainline/k50-fingerprint.git
 	branch = main
+[submodule "vaapi-mtk-vcp"]
+	path = src/vaapi-mtk-vcp
+	url = https://github.com/rubens-mt6895-mainline/vaapi-mtk-vcp.git
+	branch = main

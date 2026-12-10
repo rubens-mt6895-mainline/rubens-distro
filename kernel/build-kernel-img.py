@@ -3,7 +3,9 @@
 import locale
 import os
 from pathlib import Path
+import platform
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -49,6 +51,24 @@ def install(source, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, dest)
     dest.chmod(0o644)
+
+
+def stage_vaapi(stage, work):
+    source = DISTRO / "src/vaapi-mtk-vcp"
+    build = work / "vaapi"
+    build.mkdir()
+    shutil.copyfile(source / "Makefile", build / "Makefile")
+    for path in source.glob("va_mtkvcp*"):
+        if path.suffix in (".h", ".c"):
+            shutil.copyfile(path, build / path.name)
+    cc = "cc" if platform.machine() in ("aarch64", "arm64") else "aarch64-linux-gnu-gcc"
+    local_cc = work.parent / "vaapi-cc"
+    if local_cc.is_file():
+        cc = shlex.quote(str(local_cc))
+    driver = "mtk_vcp_drv_video.so"
+    run("make", "-C", build, f"CC={os.environ.get('VAAPI_CC', cc)}", driver)
+    install(build / driver, stage / "lib/dri" / driver)
+    install(source / "LICENSE", stage / "lib/dri/vaapi-mtk-vcp.LICENSE")
 
 
 def write_glue_manifest(glue: Path):
@@ -227,6 +247,7 @@ def main():
         with tarfile.open(runtime) as archive_file:
             archive_file.extractall(stage / "bionic", filter="data")
         stage_modules(stage, kernel)
+        stage_vaapi(stage, work)
         write_glue_manifest(glue)
         img = Path(export) / out.name
         # mkfs sees the staging user's files as uid/gid 0 within a user namespace.
